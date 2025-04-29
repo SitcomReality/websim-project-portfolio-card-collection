@@ -8,7 +8,8 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: var(--spacing-md); /* Gap between cards */
+    gap: 0; 
+    align-items: flex-start; 
 }
 
 #collection-view, #gameplay-view {
@@ -30,24 +31,13 @@
     text-align: center;
     padding: var(--spacing-xl);
     font-style: italic;
+    width: 100%; 
 }
 
-/* Apply smaller card styles on smaller screens */
+/* Apply smaller card styles on smaller screens by changing the scale factor */
 @media (max-width: 768px) {
     .cards-grid .card {
-        /* Apply the small card scale factor directly */
        --card-scale-factor: 0.7; 
-       
-       /* Re-apply variables dependent on scale factor */
-       width: var(--card-width);
-       height: var(--card-height);
-       border-radius: var(--card-border-radius);
-       font-size: var(--card-font-size-base);
-       margin: calc(var(--spacing-sm) * var(--card-scale-factor)); /* Scale margin as well */
-
-       /* Re-apply border-image-width based on new scale factor */
-       border-image-width: var(--card-border-image-width);
-       border-width: var(--card-border-width);
     }
 }
 
@@ -55,7 +45,7 @@
     .portfolio-container {
         flex-wrap: nowrap;
     }
-    
+
     #collection-view, #gameplay-view {
         margin-bottom: 0;
     }

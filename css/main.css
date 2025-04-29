@@ -40,11 +40,14 @@
     --font-size-base: 16px;
 
     /* Card dimensions & styles - Default Size */
+    /* Define base scale factor for default card size */
     --card-scale-factor: 1;
+
+    /* All card dimensions now use calc() with the scale factor */
     --card-width: calc(240px * var(--card-scale-factor));
     --card-height: calc(340px * var(--card-scale-factor));
     --card-border-radius: calc(8px * var(--card-scale-factor));
-    --card-padding: var(--spacing-sm);
+    --card-padding: calc(var(--spacing-sm) * var(--card-scale-factor));
     --card-border-image-width: calc(32px * var(--card-scale-factor));
     --card-border-width: calc(16px * var(--card-scale-factor));
     --card-font-size-base: calc(1rem * var(--card-scale-factor)); /* Base font size within card */
@@ -66,10 +69,11 @@
     --card-stat-size: calc(30px * var(--card-scale-factor));
     --card-stat-offset: calc(10px * var(--card-scale-factor));
     --card-ability-height: calc(100px * var(--card-scale-factor));
-    
-    /* Gameplay dimensions */
-    --board-height: calc(var(--card-height) * 1.1); /* Adjust board height relative to card */
-    --hand-height: calc(var(--card-height) * 0.8); /* Adjust hand height relative to card */
+    --card-margin: calc(var(--spacing-md) * var(--card-scale-factor)); /* Add scaled margin */
+
+    /* Gameplay dimensions - reference scaled card height */
+    --board-height: calc(var(--card-height) + 2 * var(--spacing-sm));
+    --hand-height: calc(var(--card-height) + 2 * var(--spacing-sm));
 }
 
 * {
@@ -216,7 +220,7 @@ section {
     margin: var(--spacing-md) 0;
 }
 
-/* Small Card Definition */
+/* Small Card Definition - Overrides the base scale factor */
 .card-small {
-    --card-scale-factor: 0.7; /* Define scale factor for small cards */
+    --card-scale-factor: 0.7;
 }

@@ -2,10 +2,11 @@
     position: relative;
     width: var(--card-width);
     height: var(--card-height);
-    perspective: 1000px;
-    margin: var(--spacing-md);
-    transition: transform 0.3s ease, width 0.3s ease, height 0.3s ease;
+    border-radius: var(--card-border-radius);
     font-size: var(--card-font-size-base);
+    margin: var(--card-margin);
+    perspective: 1000px;
+    transition: transform 0.3s ease, width 0.3s ease, height 0.3s ease;
 }
 
 .card:hover {
@@ -56,6 +57,7 @@
     flex-direction: column;
     justify-content: space-between;
     padding: var(--card-padding);
+    border-radius: var(--card-border-radius);
 }
 
 .card-header {
@@ -317,11 +319,14 @@
 }
 
 .hand .card-small {
-    margin-right: calc(-60px * var(--card-scale-factor));
+    margin-right: calc(-1 * var(--card-width) * 0.35);
+    margin-left: var(--card-margin);
+    margin-top: var(--card-margin);
+    margin-bottom: var(--card-margin);
 }
 
 .hand .card-small:last-child {
-    margin-right: 0;
+    margin-right: var(--card-margin);
 }
 
 .cannot-play {
