@@ -22,6 +22,12 @@ export class Card {
         // Set card content
         cardElement.querySelector('.card-title').textContent = this.project.title;
         cardElement.querySelector('.card-description').textContent = this.project.description;
+
+        // Add category class to card-front for background coloring
+        const cardFront = cardElement.querySelector('.card-front');
+        if (this.project.category) {
+            cardFront.classList.add(`category-${this.project.category}`);
+        }
         
         // Set category - ensure we always have a category element for consistent layout
         const categoryElement = cardElement.querySelector('.card-category');

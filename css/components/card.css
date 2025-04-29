@@ -37,17 +37,24 @@
 }
 
 .card-front {
-    background-color: white; 
+    background-color: white; /* Default background color */
     padding: var(--spacing-sm); 
     box-sizing: border-box;
 
     border-style: solid;
     border-width: 16px; 
     border-image-source: url('/cardbg.png');
-    border-image-slice: 32 fill; 
+    border-image-slice: 32; 
     border-image-width: 32px; 
     border-image-outset: 0; 
     border-image-repeat: repeat; 
+
+    /* Apply background image for the center area, tiled */
+    background-image: url('/cardbg.png');
+    background-clip: padding-box; /* Important: Apply bg only within padding area */
+    background-size: 32px 32px; /* Adjust size to tile appropriately if needed */
+    background-repeat: repeat;
+    position: relative; /* Needed for z-index */
 }
 
 .card-back {
@@ -256,5 +263,19 @@
 }
 
 .category-Motley {
+    background-color: var(--motley-color);
+}
+
+/* Category-based background coloring for card front */
+.card-front.category-Tools {
+    background-color: var(--tools-color);
+}
+.card-front.category-Games {
+    background-color: var(--games-color);
+}
+.card-front.category-Informational {
+    background-color: var(--informational-color);
+}
+.card-front.category-Motley {
     background-color: var(--motley-color);
 }
