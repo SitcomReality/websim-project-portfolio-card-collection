@@ -56,7 +56,8 @@ export class OpponentAI {
 
                 console.log(`Opponent AI: Attempting to play ${cardToPlay.project.title} (Cost: ${cardToPlay.cost}, Score: ${bestPlay.score.toFixed(2)})`);
 
-                const playSuccess = await opponent.playCard(cardToPlay.id);
+                // Use the instanceId, not the projectId (which is cardToPlay.id or cardToPlay.projectId)
+                const playSuccess = await opponent.playCard(cardToPlay.instanceId);
 
                 if (playSuccess) {
                     console.log(`Opponent AI: Successfully played ${cardToPlay.project.title}.`);
