@@ -1,7 +1,7 @@
 import { applyAuraEffects } from './auras.js'; // Import actual aura logic
 
 /**
- * Applies effects that trigger when a card is played.
+ * Applies effects that trigger when a card is played. Needs async for potential animations/delays.
  * @param {GameCard} card - The card that was just played.
  * @param {GameCard[]} friendlyBoard - The current state of the friendly board (including the card just played).
  * @param {GameCard[]} enemyBoard - The current state of the enemy board.
@@ -9,13 +9,15 @@ import { applyAuraEffects } from './auras.js'; // Import actual aura logic
  * @param {boolean} isPlayerPlaying - True if the player played the card, false if opponent.
  * @param {UIManager} uiManager - The UI manager for visual updates.
  * @param {GameEngine} gameEngine - The game engine instance.
+ * @returns {Promise<void>}
  */
-export function applyOnPlayEffects(card, friendlyBoard, enemyBoard, gameState, isPlayerPlaying, uiManager, gameEngine) {
+export async function applyOnPlayEffects(card, friendlyBoard, enemyBoard, gameState, isPlayerPlaying, uiManager, gameEngine) {
     const tags = card.tags || [];
     const otherFriendlyCards = friendlyBoard.filter(c => c.id !== card.id);
-    const abilityText = card.project.gameAttributes?.ability?.toLowerCase() || "";
+    const abilityText = card.abilityText?.toLowerCase() || ""; // Use abilityText property
 
     console.log(`Applying OnPlay effects for ${card.project.title} (Player: ${isPlayerPlaying})`);
+    await uiManager?.delay(100); // Small delay before effect triggers
 
     // --- Tag-based effects ---
     // WIP: +1/+1 to random other friendly card
@@ -25,6 +27,11 @@ export function applyOnPlayEffects(card, friendlyBoard, enemyBoard, gameState, i
             console.log(`${card.project.title} (WIP) targets ${target.project.title} for +1/+1.`);
             target.buff(1, 1);
             uiManager?.updateCardStats(target); // Update target card's UI
+            // Optional: Add visual effect cue
+            const targetEl = uiManager?.getCardElement(target);
+            targetEl?.classList.add('buffed');
+            await uiManager?.delay(300);
+            targetEl?.classList.remove('buffed');
         } else {
             console.log(`${card.project.title} (WIP) played, but no other friendly cards to buff.`);
         }
@@ -34,41 +41,54 @@ export function applyOnPlayEffects(card, friendlyBoard, enemyBoard, gameState, i
     if (tags.includes('Complete')) {
         card.gainShield();
         uiManager?.updateCardStats(card); // Update self UI for shield
+        await uiManager?.delay(150);
     }
 
     // Abandonware: Gain Stealth
     if (tags.includes('Abandonware')) {
         card.gainStealth();
         uiManager?.updateCardStats(card); // Update self UI for stealth
+        await uiManager?.delay(150);
     }
 
     // Recommended: +1 ATK to other friendlies
     if (tags.includes('Recommended')) {
         if (otherFriendlyCards.length > 0) {
             console.log(`${card.project.title} (Recommended) buffs other friendly cards' attack.`);
-            otherFriendlyCards.forEach(c => {
+            for (const c of otherFriendlyCards) {
                 c.buff(1, 0);
                 uiManager?.updateCardStats(c); // Update buffed card's UI
-            });
+                const targetEl = uiManager?.getCardElement(c);
+                targetEl?.classList.add('buffed'); // Add visual cue
+                await uiManager?.delay(50); // Stagger effect slightly
+                targetEl?.classList.remove('buffed');
+            }
         } else {
              console.log(`${card.project.title} (Recommended) played, but no other friendly cards to buff.`);
         }
+        await uiManager?.delay(150); // Pause after effect finishes
     }
 
     // Updated: +1 HP to other friendlies
     if (tags.includes('Updated')) {
          if (otherFriendlyCards.length > 0) {
             console.log(`${card.project.title} (Updated) buffs other friendly cards' health.`);
-            otherFriendlyCards.forEach(c => {
+             for (const c of otherFriendlyCards) {
                 c.buff(0, 1);
                 uiManager?.updateCardStats(c); // Update buffed card's UI
-            });
+                const targetEl = uiManager?.getCardElement(c);
+                targetEl?.classList.add('buffed'); // Add visual cue
+                await uiManager?.delay(50); // Stagger effect slightly
+                targetEl?.classList.remove('buffed');
+            }
         } else {
              console.log(`${card.project.title} (Updated) played, but no other friendly cards to buff.`);
         }
+        await uiManager?.delay(150); // Pause after effect finishes
     }
 
      // --- Ability text based effects (Simple Parsing) ---
+     // Task Management Tool: When played, draw a card.
      if (abilityText.includes('draw a card')) {
         console.log(`${card.project.title} triggers 'Draw a card'.`);
         if (isPlayerPlaying) {
@@ -77,20 +97,31 @@ export function applyOnPlayEffects(card, friendlyBoard, enemyBoard, gameState, i
             gameEngine.opponent.drawCard(); // Opponent draws
         }
         // UI update will happen via the main game loop or triggered by drawCard itself
+        await uiManager?.delay(150);
      }
 
+    // Climate Data Visualization: Restore 1 Sanity when played.
      if (abilityText.includes('restore 1 sanity')) {
          console.log(`${card.project.title} triggers 'Restore 1 Sanity'.`);
          if (isPlayerPlaying) { // Only players have Sanity
              gameEngine.player.healSanity(1);
+             // UI update happens centrally via gameplayUpdater or specifically via uiManager
              uiManager?.updatePlayerResources(gameEngine.player.getSanity(), gameEngine.player.getPatience(), gameEngine.player.getMaxPatience(), gameEngine.player.getScore());
+             await uiManager?.delay(150);
          }
      }
 
-    // --- Apply Auras after immediate play effects ---
-    console.log("Re-applying auras after OnPlay effect.");
-    applyAuraEffects(friendlyBoard, uiManager); // Apply auras to friendly board
-    applyAuraEffects(enemyBoard, uiManager); // Apply auras to enemy board
+    // Experimental UI Components: Each time you play another card, gain +1/+1.
+    // Note: This is an ongoing effect, not an OnPlay effect.
+    // It needs to be handled by a different trigger system (e.g., an observer pattern on card plays).
+    // For now, we'll ignore this complex type of effect.
+
+
+    // --- Re-apply Auras after immediate play effects ---
+    // No need to explicitly call here if the playCard method already calls it after applyOnPlayEffects resolves
+    // console.log("Re-applying auras after OnPlay effect.");
+    // applyAuraEffects(friendlyBoard, uiManager); // Apply auras to friendly board
+    // applyAuraEffects(enemyBoard, uiManager); // Apply auras to enemy board
 }
 
 /**
@@ -103,9 +134,11 @@ export function applyOnPlayEffects(card, friendlyBoard, enemyBoard, gameState, i
  */
 export async function applyOnDeathEffects(card, enemyBoard, gameEngine, uiManager) {
     const tags = card.tags || [];
+    const abilityText = card.abilityText?.toLowerCase() || "";
     const cardPowerAtDeath = card.power; // Capture power *before* potential aura removal/stat resets
 
     console.log(`Applying OnDeath effects for ${card.project.title}`);
+    await uiManager?.delay(100); // Small delay
 
     // Test: Deal damage equal to this card's power to a random enemy
     if (tags.includes('Test')) {
@@ -117,9 +150,20 @@ export async function applyOnDeathEffects(card, enemyBoard, gameEngine, uiManage
              if (damageDealt > 0) {
                 console.log(`${card.project.title} (Test Deathrattle) dealing ${damageDealt} damage to ${target.project.title}.`);
                 // Potential animation before damage?
+                const sourceEl = uiManager?.getCardElement(card); // Get element even if visually 'destroyed'
+                sourceEl?.classList.add('effect-trigger');
                 await uiManager?.delay(150);
+
                 const targetDestroyed = target.takeDamage(damageDealt, gameEngine); // Pass engine for onDamaged
                 uiManager?.updateCardStats(target); // Update target UI
+
+                // Visual cue for target hit
+                const targetEl = uiManager?.getCardElement(target);
+                targetEl?.classList.add('hit-by-effect');
+                await uiManager?.delay(300);
+                targetEl?.classList.remove('hit-by-effect');
+                sourceEl?.classList.remove('effect-trigger');
+
 
                 if (targetDestroyed) {
                      console.log(`${target.project.title} was destroyed by the Test Deathrattle.`);
@@ -151,16 +195,19 @@ export async function applyEndOfTurnEffects(board, enemyBoard, gameEngine, uiMan
      if (board.length === 0) return;
      const ownerName = board === gameEngine.getPlayerState().board ? "Player" : "Opponent";
      console.log(`--- Applying End of Turn effects for ${ownerName} ---`);
+     await uiManager?.delay(100);
+
+     let effectTriggered = false; // Track if any effect happened for pacing
 
      for (const card of board) {
-        const abilityText = card.project.gameAttributes?.ability?.toLowerCase() || "";
+        const abilityText = card.abilityText?.toLowerCase() || "";
 
-        // Example: Space Exploration Game - Deal 1 damage to all enemy cards
+        // Space Exploration Game: Deal 1 damage to all enemy cards at the end of your turn.
         if (abilityText.includes('deal 1 damage to all enemy cards at the end of your turn')) {
              console.log(`${card.project.title} triggers end of turn effect: Deal 1 damage to all enemies.`);
+             effectTriggered = true;
              const validTargets = enemyBoard.filter(c => !c.isStealthed);
              if (validTargets.length > 0) {
-                 // Animation for the effect source?
                  const sourceEl = uiManager?.getCardElement(card);
                  sourceEl?.classList.add('effect-trigger');
                  await uiManager?.delay(200);
@@ -168,12 +215,11 @@ export async function applyEndOfTurnEffects(board, enemyBoard, gameEngine, uiMan
                  for (const target of validTargets) {
                      await uiManager?.delay(50); // Stagger damage slightly
                      const targetEl = uiManager?.getCardElement(target);
-                     targetEl?.classList.add('hit-by-effect'); // Brief highlight
+                     targetEl?.classList.add('hit-by-effect');
 
                      const targetDestroyed = target.takeDamage(1, gameEngine); // Pass engine for onDamaged
                      uiManager?.updateCardStats(target);
 
-                     // Remove highlight after a short delay
                      setTimeout(() => targetEl?.classList.remove('hit-by-effect'), 300);
 
                      // Note: Card destruction is handled by a cleanup phase *after* all end-of-turn effects.
@@ -185,41 +231,58 @@ export async function applyEndOfTurnEffects(board, enemyBoard, gameEngine, uiMan
              await uiManager?.delay(300); // Pause after this card's effect finishes
         }
 
-         // Example: Experimental UI Components - Gain +1/+1 each time YOU play another card
-         // This needs an "on card played" trigger, NOT end of turn. Implement later if needed.
+         // Add other end-of-turn effects here...
 
      }
 
-     console.log(`--- End of Turn effects finished for ${ownerName} ---`);
+     if (effectTriggered) {
+         console.log(`--- End of Turn effects finished for ${ownerName} ---`);
+     } else {
+          console.log(`--- No End of Turn effects triggered for ${ownerName} ---`);
+     }
+
      // Important: Need a cleanup phase after this to handle cards destroyed by these effects
+     // This should be handled by the TurnManager after calling triggerEndOfTurnEffects
 }
 
 /**
- * Applies effects triggered when a card takes damage but survives.
+ * Applies effects triggered when a card takes damage but survives. Needs async for potential animations.
  * @param {GameCard} damagedCard - The card that took damage.
  * @param {GameEngine} gameEngine - Reference to the game engine.
  * @param {UIManager} uiManager - The UI manager for visual updates.
+ * @returns {Promise<void>}
  */
-export function applyOnDamagedEffects(damagedCard, gameEngine, uiManager) {
-     const abilityText = damagedCard.project.gameAttributes?.ability?.toLowerCase() || "";
+export async function applyOnDamagedEffects(damagedCard, gameEngine, uiManager) {
+     const abilityText = damagedCard.abilityText?.toLowerCase() || "";
+     // Determine if the card belongs to the current player or the opponent
+     // This is tricky as the damage might happen during opponent's turn combat.
+     // Check both boards.
      const isPlayerCard = gameEngine.getPlayerState().board.some(c => c.id === damagedCard.id);
+     const isOpponentCard = gameEngine.getOpponentState().board.some(c => c.id === damagedCard.id);
 
-     // Example: Vintage Code Editor - Restore 1 Patience when damaged
+     // Vintage Code Editor: When damaged, restore 1 Patience.
      if (abilityText.includes('when damaged, restore 1 patience')) {
          console.log(`${damagedCard.project.title} triggers 'On Damaged' effect: Restore 1 Patience.`);
+         const cardEl = uiManager?.getCardElement(damagedCard);
+         cardEl?.classList.add('effect-trigger-heal'); // Add visual cue
+         await uiManager?.delay(150); // Small delay for visual
+
          if (isPlayerCard) {
-             gameEngine.player.restorePatience(1); // Need to add this method to Player
+             gameEngine.player.restorePatience(1);
              uiManager?.updatePlayerResources(gameEngine.player.getSanity(), gameEngine.player.getPatience(), gameEngine.player.getMaxPatience(), gameEngine.player.getScore());
-         } else {
-              gameEngine.opponent.restorePatience(1); // Need to add this method to Opponent
+         } else if (isOpponentCard) {
+              gameEngine.opponent.restorePatience(1);
               // No direct UI update for opponent patience, but log it.
               console.log(`Opponent Patience restored to ${gameEngine.opponent.getPatience()}`);
+         } else {
+             console.warn("OnDamaged triggered for a card not on either board?");
          }
-         // Maybe add a small visual effect to the card?
-         const cardEl = uiManager?.getCardElement(damagedCard);
-         cardEl?.classList.add('effect-trigger-heal');
-         setTimeout(() => cardEl?.classList.remove('effect-trigger-heal'), 500);
+
+         await uiManager?.delay(350); // Hold visual cue
+         cardEl?.classList.remove('effect-trigger-heal');
      }
+
+     // Add other on-damaged effects here...
 }
 
 // Exporting the function from auras.js remains the same

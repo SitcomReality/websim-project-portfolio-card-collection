@@ -7,16 +7,27 @@ export class UIManager {
         this.sanityElement = document.getElementById('sanity-value');
         this.patienceElement = document.getElementById('patience-value');
         this.patienceMaxElement = document.getElementById('patience-max');
-        this.scoreElement = document.getElementById('score-value') || { textContent: '' }; // Handle missing score element
+        this.scoreElement = document.getElementById('score-value'); 
         this.drawButton = document.getElementById('draw-card');
         this.endTurnButton = document.getElementById('end-turn');
         this.restartButton = document.getElementById('restart-game');
 
-        // Gameplay updater function (set externally by Gameplay.js)
-        this.gameplayUpdater = null; // Function to trigger a full UI refresh if needed
-        this.updateGameControls = null; // Function to update button states
+        // Validate essential elements - including score now
+        if (!this.playerBoardElement || !this.opponentBoardElement || !this.playerHandElement ||
+            !this.sanityElement || !this.patienceElement || !this.patienceMaxElement || !this.scoreElement ||
+            !this.drawButton || !this.endTurnButton || !this.restartButton) {
+            console.error("UIManager Initialization Error: One or more critical DOM elements are missing.");
+            // Consider disabling UI functionality or throwing an error
+            this.toastContainer = this.createToastContainer(); 
+            this.showToast("UI Error: Missing elements!", "error");
+            return;
+        }
 
-        this.cardElements = new Map(); // Map card ID to its DOM element
+        // Gameplay updater function (set externally by Gameplay.js)
+        this.gameplayUpdater = null; 
+        this.updateGameControls = null; 
+
+        this.cardElements = new Map(); 
         this.toastContainer = this.createToastContainer();
     }
 
@@ -35,30 +46,26 @@ export class UIManager {
             console.error(`Attempted to register null element for card ID: ${cardId}`);
             return;
         }
-        element.dataset.cardId = cardId; // Ensure element has the ID
+        element.dataset.cardId = cardId; 
         this.cardElements.set(cardId, element);
-        console.log(`Registered element for card ${cardId}`);
     }
 
     unregisterCardElement(cardId) {
         const element = this.cardElements.get(cardId);
         if (element && element.parentNode) {
-            console.log(`Unregistering and removing element for card ${cardId}`);
             element.parentNode.removeChild(element);
         } else if (element) {
-             console.log(`Unregistering element for card ${cardId} (no parent node found)`);
         } else {
-             console.log(`Attempted to unregister non-existent element for card ${cardId}`);
         }
         this.cardElements.delete(cardId);
     }
 
     // --- UI UPDATE METHODS ---
     updatePlayerResources(sanity, patience, maxPatience, score) {
-        this.sanityElement.textContent = sanity;
-        this.patienceElement.textContent = patience;
-        this.patienceMaxElement.textContent = maxPatience;
-        this.scoreElement.textContent = score;
+        if (this.sanityElement) this.sanityElement.textContent = sanity;
+        if (this.patienceElement) this.patienceElement.textContent = patience;
+        if (this.patienceMaxElement) this.patienceMaxElement.textContent = maxPatience;
+        if (this.scoreElement) this.scoreElement.textContent = score; 
     }
 
     // --- ANIMATION METHODS ---
@@ -78,14 +85,14 @@ export class UIManager {
 
         // Attacker moves forward slightly
         attackerEl.classList.add('attacking');
-        attackerEl.style.transform = 'translateY(-15px) scale(1.05)'; // Example movement
+        attackerEl.style.transform = 'translateY(-15px) scale(1.05)'; 
 
-        await this.delay(250); // Pause while attacker moves
+        await this.delay(250); 
 
         // Defender gets hit (shake or flash)
         defenderEl.classList.add('hit');
 
-        await this.delay(350); // Hold the hit effect
+        await this.delay(350); 
 
         // Return to original state
         attackerEl.classList.remove('attacking');
@@ -93,8 +100,6 @@ export class UIManager {
         attackerEl.style.transform = originalAttackerTransform;
         defenderEl.style.transform = originalDefenderTransform;
 
-        // Update stats visually *after* animation resolves (or during hit?)
-        // The combat loop calls updateCardStats after damage is dealt.
     }
 
     async animateCardDestroyed(card) {
@@ -107,17 +112,16 @@ export class UIManager {
         console.log(`ANIMATION: ${card.project.title} destroyed`);
         cardEl.classList.add('destroyed');
         // Wait for animation to complete (CSS transition/animation duration)
-        await this.delay(600); // Match CSS animation duration
+        await this.delay(600); 
 
         // Removal from DOM is now handled by unregisterCardElement called by CombatResolver's cleanupBoard
-        // This ensures the element exists during the animation.
     }
 
     async animateDirectAttack(attackingCards, isOpponentAttacking) {
         console.log(`ANIMATION: Direct attack by ${isOpponentAttacking ? 'Opponent' : 'Player'}`);
         const targetElement = isOpponentAttacking
-            ? this.sanityElement.closest('.stat')
-            : this.scoreElement.closest('.stat');
+            ? this.sanityElement?.closest('.stat') 
+            : this.scoreElement?.closest('.stat'); 
 
         if (!targetElement) {
              console.warn("Direct attack animation failed: Target stat element not found.");
@@ -134,7 +138,7 @@ export class UIManager {
 
         if (targetElement) targetElement.classList.add('direct-hit');
 
-        await this.delay(600); // Hold animation state
+        await this.delay(600); 
 
         if (targetElement) targetElement.classList.remove('direct-hit');
         animatedElements.forEach(el => el.classList.remove('direct-attacking'));
@@ -146,11 +150,12 @@ export class UIManager {
          const cardEl = this.getCardElement(card);
          if (cardEl) {
              cardEl.classList.add('opponent-played');
-             await this.delay(100); // Brief highlight
+             await this.delay(100); 
              cardEl.classList.remove('opponent-played');
+             await this.delay(200); 
          } else {
              console.warn(`Could not find element for opponent played card: ${card?.project?.title}`);
-             await this.delay(300); // Still pause to simulate play
+             await this.delay(300); 
          }
     }
 
@@ -162,8 +167,8 @@ export class UIManager {
         cardEl.classList.add('cannot-play');
         // Remove class after animation finishes
         setTimeout(() => {
-            cardEl?.classList.remove('cannot-play'); // Add null check
-        }, 500); // Match CSS animation duration
+            cardEl?.classList.remove('cannot-play'); 
+        }, 500); 
     }
 
     // --- Notifications ---
@@ -173,7 +178,7 @@ export class UIManager {
             container = document.createElement('div');
             container.id = 'toast-container';
             container.style.position = 'fixed';
-            container.style.bottom = '80px'; // Adjust as needed
+            container.style.bottom = '80px'; 
             container.style.left = '50%';
             container.style.transform = 'translateX(-50%)';
             container.style.zIndex = '1001';
@@ -186,7 +191,7 @@ export class UIManager {
         return container;
     }
 
-    showToast(message, type = 'info') { // type can be 'info', 'warning', 'error'
+    showToast(message, type = 'info') { 
         console.log(`TOAST (${type}): ${message}`);
         const toast = document.createElement('div');
         toast.className = `toast toast-${type}`;
@@ -206,11 +211,11 @@ export class UIManager {
              toast.style.opacity = '0';
              toast.style.transform = 'translateY(20px)';
              setTimeout(() => {
-                 if (toast.parentNode === this.toastContainer) { // Check if still attached
+                 if (toast.parentNode === this.toastContainer) { 
                      this.toastContainer.removeChild(toast);
                  }
-             }, 500); // Match fade out duration
-        }, 3000); // Toast visible duration
+             }, 500); 
+        }, 3000); 
     }
 
     // --- Game State Visuals ---
@@ -248,7 +253,7 @@ export class UIManager {
             document.body.appendChild(overlay);
             overlay.querySelector('#game-over-restart').addEventListener('click', () => {
                  overlay.style.display = 'none';
-                 this.restartButton?.click(); // Trigger restart via existing button
+                 this.restartButton?.click(); 
             });
         }
         overlay.querySelector('#game-over-message').textContent = message;
@@ -258,8 +263,7 @@ export class UIManager {
     updateCardStats(card) {
         const cardEl = this.getCardElement(card);
         if (!cardEl) {
-             // console.warn(`updateCardStats failed: Element not found for card ${card?.id}`);
-             return; // Don't spam console if card was just destroyed
+             return; 
         }
 
         const powerEl = cardEl.querySelector('.card-power');
@@ -277,7 +281,6 @@ export class UIManager {
             setTimeout(() => healthEl.classList.remove('stat-changed'), 500);
         }
         
-        // Update effects indicators
         cardEl.classList.toggle('has-shield', card.hasShield);
         cardEl.classList.toggle('is-stealthed', card.isStealthed);
     }
