@@ -42,7 +42,7 @@
     box-sizing: border-box;
 
     border-style: solid;
-    border-width: 32px; 
+    border-width: 16px; 
     border-image-source: url('/cardbg.png');
     border-image-slice: 32 fill; 
     border-image-width: 32px; 
@@ -70,10 +70,12 @@
 }
 
 .card-title {
-    font-size: 1.2rem;
+    font-size: 1rem;
     font-weight: bold;
     color: var(--dark-color);
-    max-width: 70%;
+    height: 2.1rem;
+    line-height: 1.1rem;
+    text-align: center;
 }
 
 .card-tags {
