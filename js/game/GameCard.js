@@ -66,31 +66,39 @@ export class GameCard {
      */
     takeDamage(amount, gameEngine) { // Added gameEngine parameter
         if (amount <= 0) return false;
-        if (this.isDestroyed()) return true; // Already destroyed, cannot take more damage
+        // Don't check isDestroyed here, allow taking damage even at 0 or less to trigger effects/overkill?
+        // Let's check after applying damage.
 
         if (this.hasShield) {
             console.log(`${this.project.title} (${this.instanceId}) Shield absorbed ${amount} damage.`);
             this.loseShield();
-            // Need access to UIManager, maybe pass it? Or rely on caller to update UI.
-            // Let's rely on the caller (CombatResolver, Effects) to update UI after calling takeDamage.
-            return false;
+            // Rely on caller (CombatResolver, Effects) to update UI.
+            return false; // Not destroyed, shield absorbed.
         }
 
+        const healthBeforeDamage = this.health;
         this.health -= amount;
-        console.log(`${this.project.title} (${this.instanceId}) took ${amount} damage. Health: ${this.health}/${this.maxHealth}`);
+        console.log(`${this.project.title} (${this.instanceId}) took ${amount} damage. Health: ${this.health}/${this.maxHealth} (was ${healthBeforeDamage})`);
 
         if (this.isDestroyed()) {
-             console.log(`${this.project.title} (${this.instanceId}) was destroyed.`);
-             this.health = 0; // Ensure health doesn't go below 0 visually
+             console.log(`${this.project.title} (${this.instanceId}) was destroyed by damage.`);
+             // Don't clamp health to 0 here, let it be negative if needed internally
+             // The visual representation will handle showing 0 if needed.
+            // No effects trigger on the killing blow itself usually (handled by deathrattle/cleanup)
             return true; // Destroyed
         } else {
-            // Survived damage, trigger OnDamaged effects
-            console.log(`${this.project.title} (${this.instanceId}) was damaged but survived.`);
-            if (gameEngine?.uiManager) { // Check if engine and uiManager are available
-                 // Use Promise.resolve to handle async effect without blocking takeDamage return
-                 Promise.resolve(applyOnDamagedEffects(this, gameEngine, gameEngine.uiManager));
+            // Survived damage, trigger OnDamaged effects if health actually decreased
+            if (this.health < healthBeforeDamage) {
+                console.log(`${this.project.title} (${this.instanceId}) was damaged but survived.`);
+                if (gameEngine?.uiManager && typeof applyOnDamagedEffects === 'function') { // Check if engine, uiManager, and function exist
+                     // Use Promise.resolve to handle async effect without blocking takeDamage return
+                     Promise.resolve(applyOnDamagedEffects(this, gameEngine, gameEngine.uiManager))
+                        .catch(err => console.error(`Error in applyOnDamagedEffects for ${this.instanceId}:`, err)); // Add error handling
+                } else {
+                    console.warn(`Cannot trigger OnDamaged effects for ${this.instanceId}: Missing GameEngine, UIManager, or applyOnDamagedEffects function.`);
+                }
             } else {
-                console.warn("Cannot trigger OnDamaged effects: GameEngine or UIManager not provided to takeDamage.");
+                 console.log(`${this.project.title} (${this.instanceId}) took 0 effective damage (e.g., already at min health or damage was 0). No OnDamaged trigger.`);
             }
             return false; // Not destroyed
         }

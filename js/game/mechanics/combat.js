@@ -201,55 +201,68 @@ export class CombatResolver {
         // Iterate backwards for safe removal
         for (let i = boardToCheck.length - 1; i >= 0; i--) {
             const card = boardToCheck[i];
-            if (card.isDestroyed()) {
-                console.log(`${ownerName}'s ${card.project.title} was destroyed.`);
-                // Don't animate here, do it after collecting all destroyed cards for this pass
-                const destroyedCard = boardToCheck.splice(i, 1)[0]; // Remove from logical board *before* triggering effects
+            // Ensure card exists before checking if destroyed
+            if (card && card.isDestroyed()) {
+                console.log(`${ownerName}'s ${card.project.title} (${card.instanceId}) was destroyed.`);
+                // Remove from logical board *before* triggering effects
+                const destroyedCard = boardToCheck.splice(i, 1)[0];
                 destroyedCardsThisPass.push(destroyedCard);
                 boardChanged = true;
             }
         }
 
-        // Animate and unregister all destroyed cards together
+        // Animate and unregister all destroyed cards together *for this pass*
+        if (destroyedCardsThisPass.length > 0) {
+             console.log(`Animating and unregistering ${destroyedCardsThisPass.length} destroyed card(s) for ${ownerName}.`);
+        }
         for (const deadCard of destroyedCardsThisPass) {
-            await this.uiManager?.animateCardDestroyed?.(deadCard);
-            this.uiManager?.unregisterCardElement?.(deadCard.id); // Let UIManager handle DOM removal
+            // Animate destruction first
+            await this.uiManager?.animateCardDestroyed?.(deadCard); // Pass full card object
+            // Unregister the element from the UI Manager *after* animation attempt
+            this.uiManager?.unregisterCardElement?.(deadCard.instanceId); // Pass instanceId directly
         }
 
         // Trigger death effects AFTER removing and animating
         if (destroyedCardsThisPass.length > 0) {
             console.log(`Processing ${destroyedCardsThisPass.length} deathrattle(s) for ${ownerName}...`);
              // Refresh the other board state *before* triggering effects, as it might have changed
-             const currentOtherBoard = (boardToCheck === this.gameEngine.getPlayerState().board)
+             // Use the engine getters which return copies
+             const currentOtherBoard = (ownerName === "Player")
                 ? this.gameEngine.getOpponentState().board
                 : this.gameEngine.getPlayerState().board;
 
             for (const deadCard of destroyedCardsThisPass) {
                 // Pass the *current* state of the other board
                 await applyOnDeathEffects(deadCard, currentOtherBoard, this.gameEngine, this.uiManager);
-                await this.uiManager?.delay(200); // Small delay for effect clarity
+                await this.uiManager?.delay(150); // Small delay between death effects for clarity
             }
 
             // After death effects, check BOTH boards again for newly destroyed cards (chain reaction)
             console.log("Checking for chain reactions after deathrattles...");
-             // Refresh board states *before* recursive call
-             const currentBoardToCheck = (ownerName === "Player") ? this.gameEngine.getPlayerState().board : this.gameEngine.getOpponentState().board;
-             const currentOpposingBoard = (ownerName === "Player") ? this.gameEngine.getOpponentState().board : this.gameEngine.getPlayerState().board;
+             // Refresh board states *before* recursive call using engine getters
+             const currentPlayerBoard = this.gameEngine.getPlayerState().board;
+             const currentOpponentBoard = this.gameEngine.getOpponentState().board;
+
+            // Determine which board corresponds to the original boardToCheck and which is the opposing one
+             const currentBoardToCheckAgain = (ownerName === "Player") ? currentPlayerBoard : currentOpponentBoard;
+             const currentOpposingBoardAgain = (ownerName === "Player") ? currentOpponentBoard : currentPlayerBoard;
+
 
             // Need to re-trigger cleanup on both boards potentially
-            await this.cleanupBoard(currentBoardToCheck, currentOpposingBoard); // Check self again
-            await this.cleanupBoard(currentOpposingBoard, currentBoardToCheck); // Check opponent
+            // Pass the potentially updated boards to the recursive calls
+            await this.cleanupBoard(currentBoardToCheckAgain, currentOpposingBoardAgain); // Check self again
+            await this.cleanupBoard(currentOpposingBoardAgain, currentBoardToCheckAgain); // Check opponent again
 
             boardChanged = true; // Ensure auras re-apply if effects happened
         }
 
-        // Re-apply auras only if the board state actually changed in this cleanup pass
+        // Re-apply auras only if the board state actually changed in this cleanup pass or recursive calls triggered changes
         if (boardChanged) {
             console.log("Re-applying auras after card destruction/cleanup...");
             applyAuraEffects(this.gameEngine.getPlayerState().board, this.uiManager);
             applyAuraEffects(this.gameEngine.getOpponentState().board, this.uiManager);
             // Update UI immediately after auras are reapplied
-             this.uiManager?.updateUI?.();
+             this.uiManager?.updateUI?.(); // Use the central update function
         }
     }
 

@@ -37,27 +37,46 @@ export class UIManager {
     }
 
     getCardElement(card) {
-        if (!card || !card.id) return null;
-        return this.cardElements.get(card.id);
+        if (!card || !card.instanceId) return null;
+        return this.cardElements.get(card.instanceId);
     }
 
-    registerCardElement(cardId, element) {
+    registerCardElement(cardInstanceId, element) { 
         if (!element) {
-            console.error(`Attempted to register null element for card ID: ${cardId}`);
+            console.error(`Attempted to register null element for card instance ID: ${cardInstanceId}`);
             return;
         }
-        element.dataset.cardId = cardId; 
-        this.cardElements.set(cardId, element);
+        if (!cardInstanceId) {
+             console.error("Attempted to register card element with null/undefined instanceId", element);
+             return;
+        }
+        element.dataset.cardInstanceId = cardInstanceId; 
+        this.cardElements.set(cardInstanceId, element);
     }
 
-    unregisterCardElement(cardId) {
-        const element = this.cardElements.get(cardId);
-        if (element && element.parentNode) {
-            element.parentNode.removeChild(element);
-        } else if (element) {
-        } else {
+    unregisterCardElement(cardInstanceId) { 
+        if (!cardInstanceId) {
+            console.warn("unregisterCardElement called with invalid instanceId");
+            return;
         }
-        this.cardElements.delete(cardId);
+        const element = this.cardElements.get(cardInstanceId);
+        if (element) {
+            // Remove from DOM if it has a parent
+            if (element.parentNode) {
+                element.parentNode.removeChild(element);
+            } else {
+                // Element exists in map but not in DOM - may have already been removed.
+                // This is not necessarily an error if cleanup happened quickly.
+                // console.log(`unregisterCardElement: Element for ${cardInstanceId} found in map but not in DOM.`);
+            }
+            // Always remove from the map
+            this.cardElements.delete(cardInstanceId);
+            // console.log(`Unregistered card element: ${cardInstanceId}`);
+        } else {
+             // Element not found in map - might have already been unregistered.
+             // This is likely harmless if cleanup logic runs multiple times on the same card.
+             // console.warn(`unregisterCardElement: Element for ${cardInstanceId} not found in map. Already unregistered?`);
+        }
     }
 
     // --- UI UPDATE METHODS ---
@@ -84,11 +103,11 @@ export class UIManager {
         const attackerEl = this.getCardElement(attacker);
         const defenderEl = this.getCardElement(defender);
         if (!attackerEl || !defenderEl) {
-            console.warn("Animation failed: Attacker or defender element not found.");
+            console.warn(`Attack animation failed: Attacker (${attacker?.instanceId}) or defender (${defender?.instanceId}) element not found.`);
             return;
         }
 
-        console.log(`ANIMATION: ${attacker.project.title} attacks ${defender.project.title}`);
+        console.log(`ANIMATION: ${attacker.project.title} (${attacker.instanceId}) attacks ${defender.project.title} (${defender.instanceId})`);
 
         // Store original position/transform for smooth return
         const originalAttackerTransform = attackerEl.style.transform;
@@ -114,18 +133,31 @@ export class UIManager {
     }
 
     async animateCardDestroyed(card) {
-        const cardEl = this.getCardElement(card);
+        const cardEl = this.getCardElement(card); 
         if (!cardEl) {
-             console.warn("Destroy animation failed: Card element not found.");
-             return;
+             // Card element not found in map. It might have already been unregistered/animated by a concurrent process.
+             // Log this situation but don't treat it as a critical error.
+             console.warn(`Destroy animation skipped: Card element not found for ${card?.project?.title} (${card?.instanceId}). Might be already processed.`);
+             return; // Exit gracefully
         }
 
-        console.log(`ANIMATION: ${card.project.title} destroyed`);
-        cardEl.classList.add('destroyed');
-        // Wait for animation to complete (CSS transition/animation duration)
-        await this.delay(600); 
+        // Check if already animating destruction to prevent visual glitches or redundant waits
+        if (cardEl.classList.contains('destroyed')) {
+            console.log(`Destroy animation skipped: Card ${card?.instanceId} is already animating destruction.`);
+            return;
+        }
 
-        // Removal from DOM is now handled by unregisterCardElement called by CombatResolver's cleanupBoard
+        console.log(`ANIMATION: ${card.project.title} (${card.instanceId}) destroyed`);
+        cardEl.classList.add('destroyed');
+        // Wait for animation to complete based on CSS transition/animation duration
+        // Ensure this duration matches your CSS
+        await this.delay(600);
+
+        // It's safer for the caller (CombatResolver.cleanupBoard) to handle the removal
+        // from the DOM via unregisterCardElement AFTER all animations and effects for a phase
+        // are processed, reducing the chance of this element being removed prematurely.
+        // However, the current structure calls unregister immediately after animate.
+        // The safety check at the start of this function is the primary guard against errors.
     }
 
     async animateDirectAttack(attackingCards, isOpponentAttacking) {
@@ -140,10 +172,12 @@ export class UIManager {
 
         const animatedElements = [];
         for (const card of attackingCards) {
-            const cardEl = this.getCardElement(card);
+            const cardEl = this.getCardElement(card); 
             if (cardEl) {
                 cardEl.classList.add('direct-attacking');
                 animatedElements.push(cardEl);
+            } else {
+                console.warn(`Direct attack animation: Could not find element for card ${card?.instanceId}`);
             }
         }
 
@@ -156,8 +190,12 @@ export class UIManager {
     }
 
     async animateOpponentPlayCard(card) {
-        console.log(`ANIMATION: Opponent plays ${card.project.title}`);
-         // Find the element (it should have been registered by Gameplay.renderBoard)
+        if (!card || !card.instanceId) {
+             console.warn("Cannot animate opponent play: Invalid card data.");
+             return;
+        }
+        console.log(`ANIMATION: Opponent plays ${card.project.title} (${card.instanceId})`);
+         // Find the element using instanceId
          const cardEl = this.getCardElement(card);
          if (cardEl) {
              cardEl.classList.add('opponent-played');
@@ -165,16 +203,20 @@ export class UIManager {
              cardEl.classList.remove('opponent-played');
              await this.delay(200); 
          } else {
-             console.warn(`Could not find element for opponent played card: ${card?.project?.title}`);
-             await this.delay(300); 
+             // This might happen if the UI update adding the card hasn't fully completed yet.
+             console.warn(`Could not find element for opponent played card: ${card.project.title} (${card.instanceId})`);
+             await this.delay(300); // Wait anyway to maintain pacing
          }
     }
 
-    animateCardCannotPlay(cardId) {
-        const cardEl = this.cardElements.get(cardId);
-        if (!cardEl) return;
+    animateCardCannotPlay(cardInstanceId) { 
+        const cardEl = this.cardElements.get(cardInstanceId);
+        if (!cardEl) {
+             console.warn(`Cannot animate cannot play: Element for ${cardInstanceId} not found.`);
+             return;
+        }
 
-        console.log(`ANIMATION: Cannot play card ${cardId}`);
+        console.log(`ANIMATION: Cannot play card ${cardInstanceId}`);
         cardEl.classList.add('cannot-play');
         // Remove class after animation finishes
         setTimeout(() => {
@@ -283,9 +325,15 @@ export class UIManager {
     }
 
     updateCardStats(card) {
-        const cardEl = this.getCardElement(card);
+        if (!card || !card.instanceId) {
+             console.warn("updateCardStats: Invalid card object or missing instanceId", card);
+             return;
+        }
+        const cardEl = this.getCardElement(card); 
         if (!cardEl) {
-             return; 
+             // This can happen if the card was destroyed and unregistered before a stat update call.
+             // console.warn(`updateCardStats: Card element not found for ${card.instanceId}. Might be destroyed.`);
+             return;
         }
 
         const powerEl = cardEl.querySelector('.card-power');
