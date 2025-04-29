@@ -1,182 +1,375 @@
 import { CONFIG } from '../config/constants.js';
 import { GameCard } from './GameCard.js';
-import { applyCardEffects } from './mechanics/effects.js';
+import { applyOnPlayEffects, applyAuraEffects } from './mechanics/abilities.js';
+// import { CombatResolver } from './mechanics/combat.js'; // Will be used later
+// import { OpponentAI } from './opponentAI.js'; // Will be used later
 
 export class GameEngine {
-    constructor(projects) {
-        this.allProjects = projects.filter(p => p.gameAttributes);
+    constructor(projects, uiManager = null) { // Inject UIManager later
+        this.allProjects = projects.filter(p => p.category); // Require category for stats
+        this.uiManager = uiManager; // Store UIManager reference
+
+        // Player State
         this.deck = [];
         this.hand = [];
         this.board = [];
         this.discardPile = [];
-        
         this.sanity = CONFIG.GAME.STARTING_SANITY;
         this.patience = CONFIG.GAME.STARTING_PATIENCE;
-        this.maxPatience = CONFIG.GAME.MAX_PATIENCE;
+        this.maxPatience = CONFIG.GAME.STARTING_PATIENCE; // Starts at 1, increases
+        this.score = 0;
+
+        // Opponent State
+        this.opponentDeck = [];
+        this.opponentHand = [];
+        this.opponentBoard = [];
+        this.opponentDiscardPile = [];
+        this.opponentPatience = CONFIG.GAME.STARTING_PATIENCE;
+        this.opponentMaxPatience = CONFIG.GAME.STARTING_PATIENCE;
+        // this.opponentAI = new OpponentAI(this); // Initialize AI later
+
+        // Game State
         this.turn = 1;
+        this.isPlayerTurn = true;
+        this.gameOver = false;
+        // this.combatResolver = new CombatResolver(this, this.uiManager); // Initialize later
     }
-    
+
     startGame() {
-        // Reset game state
+        console.log("Starting new game...");
+        // Reset Player State
         this.sanity = CONFIG.GAME.STARTING_SANITY;
         this.patience = CONFIG.GAME.STARTING_PATIENCE;
         this.maxPatience = CONFIG.GAME.STARTING_PATIENCE;
-        this.turn = 1;
-        
-        // Create and shuffle the deck
-        this.createDeck();
-        this.shuffleDeck();
-        
-        // Clear hand and board
+        this.score = 0;
         this.hand = [];
         this.board = [];
         this.discardPile = [];
-        
-        // Draw starting hand
+        this.createDeck();
+        this.shuffleDeck(this.deck);
         this.drawStartingHand();
+
+        // Reset Opponent State
+        this.opponentPatience = CONFIG.GAME.STARTING_PATIENCE;
+        this.opponentMaxPatience = CONFIG.GAME.STARTING_PATIENCE;
+        this.opponentHand = [];
+        this.opponentBoard = [];
+        this.opponentDiscardPile = [];
+        this.createOpponentDeck(); // Use separate method for potential different deck logic
+        this.shuffleDeck(this.opponentDeck);
+        this.drawOpponentStartingHand();
+
+        // Reset Game State
+        this.turn = 1;
+        this.isPlayerTurn = true; // Player goes first
+        this.gameOver = false;
+
+        console.log("Game Ready. Player Turn 1.");
+        // Initial UI Update (will be called from Gameplay.js)
     }
-    
+
     createDeck() {
-        // Create a deck from available projects
         this.deck = [];
-        
-        // For demo, we'll create multiple copies of each card to reach deck size
         const deckSize = CONFIG.GAME.STARTING_DECK_SIZE;
+        const availableProjects = [...this.allProjects]; // Use filtered projects
+
+        if (availableProjects.length === 0) {
+            console.error("No valid projects with categories found to create a deck!");
+            return;
+        }
+
+        // Fill the deck, repeating projects if necessary
         while (this.deck.length < deckSize) {
-            const availableProjects = [...this.allProjects];
-            
-            while (availableProjects.length > 0 && this.deck.length < deckSize) {
-                const randomIndex = Math.floor(Math.random() * availableProjects.length);
-                const project = availableProjects.splice(randomIndex, 1)[0];
-                
-                this.deck.push(new GameCard(project));
-            }
+            const project = availableProjects[this.deck.length % availableProjects.length];
+            this.deck.push(new GameCard(project));
         }
+        console.log(`Player deck created with ${this.deck.length} cards.`);
     }
-    
-    shuffleDeck() {
+
+    // Opponent might have a different deck strategy later
+    createOpponentDeck() {
+        this.opponentDeck = [];
+        const deckSize = CONFIG.GAME.STARTING_DECK_SIZE;
+        const availableProjects = [...this.allProjects]; // For now, use the same pool
+
+        if (availableProjects.length === 0) {
+            console.error("No valid projects with categories found to create opponent deck!");
+            return;
+        }
+
+        while (this.opponentDeck.length < deckSize) {
+            const project = availableProjects[this.opponentDeck.length % availableProjects.length];
+            this.opponentDeck.push(new GameCard(project));
+        }
+         console.log(`Opponent deck created with ${this.opponentDeck.length} cards.`);
+    }
+
+
+    shuffleDeck(deck) {
         // Fisher-Yates shuffle
-        for (let i = this.deck.length - 1; i > 0; i--) {
+        for (let i = deck.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
-            [this.deck[i], this.deck[j]] = [this.deck[j], this.deck[i]];
+            [deck[i], deck[j]] = [deck[j], deck[i]];
         }
     }
-    
+
     drawStartingHand() {
-        // Draw starting hand (3 cards for demo)
+        // Draw starting hand (e.g., 3 cards)
         for (let i = 0; i < 3; i++) {
-            this.drawCard();
+            this.drawCard(this.hand, this.deck, this.discardPile);
         }
+        console.log(`Player starting hand drawn: ${this.hand.length} cards.`);
     }
-    
-    drawCard() {
-        if (this.deck.length === 0) {
-            // No cards left, take damage
-            this.takeDamage(1);
+
+     drawOpponentStartingHand() {
+        for (let i = 0; i < 3; i++) {
+            this.drawCard(this.opponentHand, this.opponentDeck, this.opponentDiscardPile);
+        }
+        console.log(`Opponent starting hand drawn: ${this.opponentHand.length} cards.`);
+    }
+
+    // Generic draw card function
+    drawCard(hand, deck, discard) {
+        if (hand.length >= CONFIG.GAME.MAX_HAND_CARDS) {
+            // Hand is full, discard the drawn card (if deck not empty)
+            if (deck.length > 0) {
+                const discardedCard = deck.pop();
+                discard.push(discardedCard);
+                console.log("Hand full, card discarded.");
+                // Add fatigue damage if drawing from empty deck? Maybe later.
+                return null; // Indicate no card added to hand
+            }
+            return null; // Hand full, deck empty
+        }
+
+        if (deck.length === 0) {
+            // Deck empty, maybe shuffle discard pile into deck later? For now, just can't draw.
+             console.log("Deck empty, cannot draw.");
+            // Fatigue damage could be implemented here: this.takeDamage(1);
+            return null; // Indicate no card drawn
+        }
+
+        const card = deck.pop();
+        hand.push(card);
+        return card; // Return the drawn card
+    }
+
+    // Player action
+    playerDrawCard() {
+        if (!this.isPlayerTurn || this.gameOver) return false;
+        const drawnCard = this.drawCard(this.hand, this.deck, this.discardPile);
+        if (drawnCard) {
+             console.log(`Player drew: ${drawnCard.project.title}`);
+             // UI Update needed
+             return true;
+        }
+        return false;
+    }
+
+    // Player action
+    playCard(cardId) {
+        if (!this.isPlayerTurn || this.gameOver) return false;
+
+        const cardIndex = this.hand.findIndex(c => c.id === cardId);
+        if (cardIndex === -1) {
+            console.error(`Card with ID ${cardId} not found in hand.`);
             return false;
         }
-        
-        if (this.hand.length >= CONFIG.GAME.MAX_HAND_CARDS) {
-            // Hand is full, discard the drawn card
-            this.discardPile.push(this.deck.pop());
+
+        const cardToPlay = this.hand[cardIndex];
+
+        if (!cardToPlay.canBePlayed(this.patience)) {
+            console.log(`Cannot play ${cardToPlay.project.title}, costs ${cardToPlay.cost}, have ${this.patience} Patience.`);
+            // TODO: UI feedback (shake card?)
             return false;
         }
-        
-        // Draw a card and add to hand
-        const card = this.deck.pop();
-        this.hand.push(card);
-        return true;
-    }
-    
-    canPlayCard(card) {
-        // Check if player has enough patience to play the card
-        return card.cost <= this.patience && this.board.length < CONFIG.GAME.MAX_BOARD_CARDS;
-    }
-    
-    playCard(card) {
-        if (!this.canPlayCard(card)) {
-            return false;
+
+        if (this.board.length >= CONFIG.GAME.MAX_BOARD_CARDS) {
+             console.log("Board is full, cannot play more cards.");
+             // TODO: UI feedback
+             return false;
         }
-        
+
+
         // Remove card from hand
-        const cardIndex = this.hand.findIndex(c => c.id === card.id);
-        if (cardIndex === -1) return false;
-        
         const playedCard = this.hand.splice(cardIndex, 1)[0];
-        
+
         // Spend patience
         this.patience -= playedCard.cost;
-        
+        console.log(`Player played ${playedCard.project.title}. Patience left: ${this.patience}`);
+
         // Place card on board
         this.board.push(playedCard);
-        
-        // Apply card's ability when played
-        applyCardEffects(playedCard, this);
-        
+        playedCard.resetTurn(); // Reset turn status, but canAttack should remain false for this turn
+
+        // Apply on-play effects AFTER placing on board
+        applyOnPlayEffects(playedCard, this.board, this); // Pass current board state
+
+        // Recalculate auras for the entire board
+        applyAuraEffects(this.board);
+        // If opponent auras exist, they might need updating too
+        // applyAuraEffects(this.opponentBoard);
+
+        // UI Update needed for hand, board, patience
         return true;
     }
-    
+
+    // Player action
     endTurn() {
-        // Increase turn counter
-        this.turn++;
-        
-        // Refill patience
-        this.maxPatience = Math.min(this.maxPatience + 1, CONFIG.GAME.MAX_PATIENCE);
-        this.patience = this.maxPatience;
-        
-        // Draw a card
-        this.drawCard();
-        
-        // Reset card attacks
-        this.board.forEach(card => card.resetTurn());
-        
-        // Automatically encounter bugs (take damage) each turn
-        this.takeDamage(1);
+        if (!this.isPlayerTurn || this.gameOver) return;
+        console.log("--- Player Ends Turn ---");
+        this.isPlayerTurn = false;
+
+        // Player turn end cleanup (if any needed)
+
+        // Start Opponent's Turn
+        this.startOpponentTurn();
     }
-    
+
+    startOpponentTurn() {
+        if (this.gameOver) return;
+        console.log(`--- Opponent Turn ${this.turn} Start ---`);
+
+        // 1. Opponent gains patience
+        this.opponentMaxPatience = Math.min(this.opponentMaxPatience + CONFIG.GAME.PATIENCE_PER_TURN, CONFIG.GAME.MAX_PATIENCE);
+        this.opponentPatience = this.opponentMaxPatience;
+        console.log(`Opponent Patience: ${this.opponentPatience}/${this.opponentMaxPatience}`);
+
+        // 2. Opponent draws a card
+        const drawnCard = this.drawCard(this.opponentHand, this.opponentDeck, this.opponentDiscardPile);
+        if(drawnCard) console.log(`Opponent drew a card.`);
+        // TODO: Update Opponent UI if hand is visible
+
+        // 3. Reset opponent's board cards (allow them to attack)
+        this.opponentBoard.forEach(card => card.resetTurn());
+
+        // 4. Opponent AI plays cards (Placeholder for now)
+        console.log("Opponent AI thinking...");
+        // await this.opponentAI.executeTurn(); // Use await when AI is implemented
+
+        // 5. Opponent turn ends -> Combat Phase
+        this.startCombatPhase();
+    }
+
+
+    startCombatPhase() {
+        if (this.gameOver) return;
+        console.log("--- Combat Phase Start ---");
+        // Placeholder: Log combat would happen, then start player turn
+        console.log("Combat simulation needed here...");
+
+        // await this.combatResolver.resolveCombat(); // Use await when implemented
+
+        // After combat simulation:
+        this.endCombatPhase();
+    }
+
+    endCombatPhase() {
+         if (this.gameOver) return;
+         console.log("--- Combat Phase End ---");
+         // Check for game over AFTER combat resolves damage
+         if (this.sanity <= 0) {
+             this.handleGameOver(false); // Player lost
+             return;
+         }
+         // Add win condition check if opponent has sanity/HP later
+
+         // Start Player's next turn
+         this.startPlayerTurn();
+    }
+
+
+    startPlayerTurn() {
+        if (this.gameOver) return;
+        this.turn++;
+        console.log(`--- Player Turn ${this.turn} Start ---`);
+        this.isPlayerTurn = true;
+
+        // 1. Gain patience
+        this.maxPatience = Math.min(this.maxPatience + CONFIG.GAME.PATIENCE_PER_TURN, CONFIG.GAME.MAX_PATIENCE);
+        this.patience = this.maxPatience;
+        console.log(`Player Patience: ${this.patience}/${this.maxPatience}`);
+
+        // 2. Draw a card
+        this.playerDrawCard(); // Already logs inside
+
+        // 3. Reset board cards (allow them to attack)
+        this.board.forEach(card => card.resetTurn());
+
+        // UI Update needed for resources, hand, board states
+    }
+
     takeDamage(amount) {
+        if (this.gameOver) return;
         this.sanity -= amount;
-        
+        console.log(`Player took ${amount} damage. Sanity left: ${this.sanity}`);
+        // UI Update needed
+
         if (this.sanity <= 0) {
-            // Game over
-            this.handleGameOver();
+            this.handleGameOver(false); // Player lost
         }
     }
-    
+
     healSanity(amount) {
+        if (this.gameOver) return;
         this.sanity = Math.min(this.sanity + amount, CONFIG.GAME.STARTING_SANITY);
+         console.log(`Player healed ${amount} sanity. Sanity: ${this.sanity}`);
+        // UI Update needed
     }
-    
-    handleGameOver() {
-        // For demo purposes, alert the player
-        alert(`Game Over! You survived ${this.turn} turns.`);
-        
-        // Restart the game
-        this.startGame();
+
+    addScore(amount) {
+        if (this.gameOver) return;
+        this.score += amount;
+         console.log(`Player scored ${amount} points. Total score: ${this.score}`);
+        // UI Update needed
     }
-    
+
+    handleGameOver(playerWon) {
+        if (this.gameOver) return; // Prevent multiple triggers
+        this.gameOver = true;
+        this.isPlayerTurn = false; // Stop player actions
+
+        if (playerWon) {
+            console.log(`Game Over! Player Wins! Final Score: ${this.score}`);
+            alert(`You Won! Final Score: ${this.score}`);
+        } else {
+            console.log(`Game Over! Player Lost. Final Score: ${this.score}. Survived ${this.turn} turns.`);
+            alert(`Game Over! You lost. Final Score: ${this.score}. Survived ${this.turn} turns.`);
+        }
+        // Potential: Automatically call startGame() or wait for user input?
+        // For now, just stop the game flow. Restart button will call startGame().
+    }
+
+    // --- Getters for UI ---
     getBoardCards() {
         return [...this.board];
     }
-    
+
     getHandCards() {
         return [...this.hand];
     }
-    
+
     getSanity() {
         return this.sanity;
     }
-    
+
     getPatience() {
         return this.patience;
     }
-    
+
     getMaxPatience() {
         return this.maxPatience;
     }
-    
+
+     getScore() {
+        return this.score;
+    }
+
     getTurn() {
         return this.turn;
     }
-}
 
+    isGameOver() {
+        return this.gameOver;
+    }
+}
