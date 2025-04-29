@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Project Portfolio Card Collection</title>
     <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
 <body>
     <div id="app">
@@ -12,6 +13,7 @@
             <h1>Project Portfolio</h1>
             <div class="search-filter-container">
                 <div class="search-bar">
+                    <i class="fas fa-search search-icon"></i>
                     <input type="text" id="search-input" placeholder="Search projects...">
                 </div>
                 <div class="filter-controls">
@@ -44,18 +46,30 @@
         </header>
 
         <main>
-            <div class="interface-toggle">
-                <button id="toggle-gameplay">Toggle Gameplay</button>
-            </div>
-            
-            <div class="portfolio-container">
-                <div id="collection-view" class="expanded">
+            <!-- Collection View -->
+            <section id="collection-section" class="active-view">
+                <div class="section-title">
+                    <svg class="section-icon" viewBox="0 0 24 24">
+                        <path fill="currentColor" d="M3,11H11V3H3M3,21H11V13H3M13,21H21V13H13M13,3V11H21V3"/>
+                    </svg>
                     <h2>Card Collection</h2>
+                </div>
+                <div class="glyph-divider"></div>
+                <div id="collection-view" class="expanded">
                     <div id="cards-grid" class="cards-grid"></div>
                 </div>
-                
-                <div id="gameplay-view" class="minimized">
+            </section>
+            
+            <!-- Gameplay View -->
+            <section id="gameplay-section" class="inactive-view">
+                <div class="section-title">
+                    <svg class="section-icon" viewBox="0 0 24 24">
+                        <path fill="currentColor" d="M2.5,19H21.5V5H2.5M5,8H6V9H7V8H8V7H7V6H6V7H5M9,6H11V7H9M13,6H15V7H13M9,8H11V9H9M13,8H15V9H13M9,10H11V11H9M13,10H15V11H13M16,8H18V12H16M9,12H15V13H9Z"/>
+                    </svg>
                     <h2>Portfolio Battleground</h2>
+                </div>
+                <div class="glyph-divider"></div>
+                <div id="gameplay-view">
                     <div class="gameplay-stats">
                         <div class="stat sanity">
                             <span class="stat-label">Sanity:</span>
@@ -81,8 +95,18 @@
                         <button id="restart-game">New Game</button>
                     </div>
                 </div>
-            </div>
+            </section>
         </main>
+        
+        <!-- Navigation Tabs -->
+        <div class="navigation-tabs">
+            <button id="nav-collection" class="nav-button active" title="Card Collection">
+                <i class="fas fa-th"></i>
+            </button>
+            <button id="nav-gameplay" class="nav-button" title="Gameplay">
+                <i class="fas fa-gamepad"></i>
+            </button>
+        </div>
     </div>
 
     <!-- Card Template -->
@@ -118,4 +142,3 @@
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
 </body>
 </html>
-

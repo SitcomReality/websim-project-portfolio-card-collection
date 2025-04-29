@@ -1,31 +1,45 @@
 export class InterfaceManager {
-    constructor(toggleButtonId) {
-        this.toggleButton = document.getElementById(toggleButtonId);
-        this.collectionView = document.getElementById('collection-view');
-        this.gameplayView = document.getElementById('gameplay-view');
-        this.isGameplayExpanded = false;
+    constructor() {
+        this.collectionButton = document.getElementById('nav-collection');
+        this.gameplayButton = document.getElementById('nav-gameplay');
+        this.collectionSection = document.getElementById('collection-section');
+        this.gameplaySection = document.getElementById('gameplay-section');
+        
+        this.setupEventListeners();
     }
     
-    toggleInterface() {
-        this.isGameplayExpanded = !this.isGameplayExpanded;
+    setupEventListeners() {
+        this.collectionButton.addEventListener('click', () => this.showCollection());
+        this.gameplayButton.addEventListener('click', () => this.showGameplay());
+    }
+    
+    showCollection() {
+        // Update section visibility
+        this.collectionSection.classList.add('active-view');
+        this.collectionSection.classList.remove('inactive-view');
+        this.gameplaySection.classList.add('inactive-view');
+        this.gameplaySection.classList.remove('active-view');
         
-        if (this.isGameplayExpanded) {
-            this.collectionView.classList.remove('expanded');
-            this.collectionView.classList.add('minimized');
-            
-            this.gameplayView.classList.remove('minimized');
-            this.gameplayView.classList.add('expanded');
-            
-            this.toggleButton.textContent = 'Show Collection';
-        } else {
-            this.collectionView.classList.remove('minimized');
-            this.collectionView.classList.add('expanded');
-            
-            this.gameplayView.classList.remove('expanded');
-            this.gameplayView.classList.add('minimized');
-            
-            this.toggleButton.textContent = 'Show Gameplay';
-        }
+        // Update navigation buttons
+        this.collectionButton.classList.add('active');
+        this.gameplayButton.classList.remove('active');
+        
+        // Scroll to collection section
+        this.collectionSection.scrollIntoView({ behavior: 'smooth' });
+    }
+    
+    showGameplay() {
+        // Update section visibility
+        this.collectionSection.classList.add('inactive-view');
+        this.collectionSection.classList.remove('active-view');
+        this.gameplaySection.classList.add('active-view');
+        this.gameplaySection.classList.remove('inactive-view');
+        
+        // Update navigation buttons
+        this.collectionButton.classList.remove('active');
+        this.gameplayButton.classList.add('active');
+        
+        // Scroll to gameplay section
+        this.gameplaySection.scrollIntoView({ behavior: 'smooth' });
     }
 }
-

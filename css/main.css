@@ -7,12 +7,13 @@
 
 :root {
     /* Color palette */
-    --primary-color: #3498db;
-    --secondary-color: #2ecc71;
-    --accent-color: #e74c3c;
-    --dark-color: #2c3e50;
-    --light-color: #ecf0f1;
-    --bg-color: #f9f9f9;
+    --primary-color: #8e79d3;
+    --secondary-color: #40317c;
+    --accent-color: #6248a1;
+    --dark-color: #171534;
+    --light-color: #e0deff;
+    --bg-color: #221026;
+    --text-color: #e0deff;
     
     /* Category colors */
     --tools-color: #3498db;
@@ -52,23 +53,32 @@
 
 body {
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    background-color: var(--bg-color);
-    color: var(--dark-color);
+    color: var(--text-color);
     line-height: 1.6;
-    padding: var(--spacing-md);
+    background: url('/glyphrainbg.jpg') repeat-y center top;
+    background-size: 100% auto;
+    padding: 0;
+    min-height: 100vh;
 }
 
 #app {
     max-width: 1200px;
     margin: 0 auto;
+    padding: var(--spacing-md);
 }
 
 header {
     margin-bottom: var(--spacing-lg);
+    background-color: rgba(23, 21, 52, 0.85);
+    padding: var(--spacing-md) var(--spacing-lg);
+    border-radius: 8px;
+    border: 1px solid var(--accent-color);
+    box-shadow: 0 0 20px rgba(98, 72, 161, 0.5);
 }
 
 h1, h2, h3 {
-    color: var(--dark-color);
+    color: var(--light-color);
+    text-shadow: 0 0 5px var(--accent-color);
 }
 
 h1 {
@@ -88,11 +98,14 @@ button {
     border-radius: 4px;
     background-color: var(--primary-color);
     color: white;
-    transition: background-color 0.3s ease;
+    transition: all 0.3s ease;
+    box-shadow: 0 0 10px rgba(142, 121, 211, 0.3);
+    border: 1px solid var(--secondary-color);
 }
 
 button:hover {
-    background-color: #2980b9;
+    background-color: var(--secondary-color);
+    box-shadow: 0 0 15px rgba(142, 121, 211, 0.5);
 }
 
 .expanded {
@@ -103,8 +116,71 @@ button:hover {
     flex: 1;
 }
 
-.interface-toggle {
+.navigation-tabs {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 100;
     display: flex;
-    justify-content: flex-end;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.nav-button {
+    background-color: var(--accent-color);
+    color: white;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 15px rgba(142, 121, 211, 0.7);
+    transition: all 0.3s ease;
+    border: 2px solid var(--light-color);
+}
+
+.nav-button:hover {
+    transform: scale(1.1);
+    background-color: var(--primary-color);
+}
+
+.active-view {
+    display: block;
+}
+
+.inactive-view {
+    display: none;
+}
+
+section {
+    margin-bottom: var(--spacing-xl);
+    padding: var(--spacing-md);
+    background-color: rgba(23, 21, 52, 0.85);
+    border-radius: 8px;
+    border: 1px solid var(--accent-color);
+    box-shadow: 0 0 20px rgba(98, 72, 161, 0.5);
+}
+
+.section-title {
+    display: flex;
+    align-items: center;
     margin-bottom: var(--spacing-md);
+}
+
+.section-title h2 {
+    margin-bottom: 0;
+}
+
+.section-icon {
+    width: 32px;
+    height: 32px;
+    margin-right: var(--spacing-sm);
+    fill: var(--primary-color);
+}
+
+.glyph-divider {
+    height: 3px;
+    background: linear-gradient(to right, transparent, var(--primary-color), transparent);
+    margin: var(--spacing-md) 0;
 }

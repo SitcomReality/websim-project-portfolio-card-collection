@@ -18,17 +18,12 @@ async function initApp() {
         const search = new Search('search-input', collection);
         const filter = new Filter(collection);
         const gameplay = new Gameplay(allProjects);
-        const interfaceManager = new InterfaceManager('toggle-gameplay');
+        const interfaceManager = new InterfaceManager();
         
         // Render the initial state
         collection.render();
         
-        // Event listeners
-        document.getElementById('toggle-gameplay').addEventListener('click', () => {
-            interfaceManager.toggleInterface();
-        });
-        
-        // Initialize filter buttons
+        // Event listeners for category filters
         const categoryButtons = document.querySelectorAll('.category-btn');
         const tagButtons = document.querySelectorAll('.tag-btn');
         
@@ -78,4 +73,3 @@ async function initApp() {
 
 // Start the application when DOM is fully loaded
 document.addEventListener('DOMContentLoaded', initApp);
-

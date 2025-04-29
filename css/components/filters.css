@@ -2,6 +2,9 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--spacing-md);
+    padding: var(--spacing-sm);
+    background-color: rgba(34, 31, 84, 0.5);
+    border-radius: 6px;
 }
 
 .categories, .tags, .sort {
@@ -11,27 +14,34 @@
     gap: var(--spacing-xs);
 }
 
+.categories span, .tags span, .sort span {
+    color: var(--light-color);
+    text-shadow: 0 0 3px var(--accent-color);
+}
+
 .filter-btn {
     padding: var(--spacing-xs) var(--spacing-sm);
-    background-color: var(--light-color);
-    color: var(--dark-color);
-    border: none;
+    background-color: rgba(62, 29, 91, 0.7);
+    color: var(--light-color);
+    border: 1px solid var(--accent-color);
     border-radius: 4px;
     font-size: 0.9rem;
     transition: all 0.2s ease;
 }
 
 .filter-btn:hover {
-    background-color: #bdc3c7;
+    background-color: rgba(98, 72, 161, 0.8);
+    box-shadow: 0 0 8px var(--primary-color);
 }
 
 .filter-btn.active {
     background-color: var(--primary-color);
     color: white;
+    box-shadow: 0 0 10px rgba(142, 121, 211, 0.7);
 }
 
 .category-btn {
-    background-color: var(--light-color);
+    background-color: rgba(62, 29, 91, 0.7);
 }
 
 .category-btn[data-category="Tools"].active {
@@ -52,8 +62,15 @@
 
 #sort-select {
     padding: var(--spacing-xs) var(--spacing-sm);
-    border: 1px solid var(--light-color);
+    border: 1px solid var(--accent-color);
     border-radius: 4px;
     font-size: 0.9rem;
+    background-color: rgba(62, 29, 91, 0.7);
+    color: var(--light-color);
 }
 
+#sort-select:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 8px var(--primary-color);
+}
