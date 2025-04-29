@@ -15,6 +15,7 @@ export class Player {
         this.patience = CONFIG.GAME.STARTING_PATIENCE;
         this.maxPatience = CONFIG.GAME.STARTING_PATIENCE;
         this.score = 0;
+        this.fatigueCounter = 1; // Start fatigue at 1
     }
 
     initialize(projects) {
@@ -27,34 +28,49 @@ export class Player {
         this.patience = CONFIG.GAME.STARTING_PATIENCE;
         this.maxPatience = CONFIG.GAME.STARTING_PATIENCE;
         this.score = 0;
+        this.fatigueCounter = 1; // Reset fatigue counter on init
         this.drawStartingHand();
     }
 
     drawStartingHand() {
-        for (let i = 0; i < CONFIG.GAME.STARTING_HAND_SIZE; i++) {
-            this.drawCard();
+        // Use the constant from CONFIG if it exists, otherwise default to 4
+        const startingHandSize = CONFIG.GAME.STARTING_HAND_SIZE || 4;
+        for (let i = 0; i < startingHandSize; i++) {
+            this.drawCard(true); // Don't count fatigue during initial draw
         }
         console.log(`Player starting hand drawn: ${this.hand.length} cards.`);
     }
 
-    drawCard() {
+    drawCard(isInitialDraw = false) { // Add flag to prevent fatigue on initial draw
         const drawnCard = this.deckManager.drawCard(this.hand, this.deck, this.discardPile, CONFIG.GAME.MAX_HAND_CARDS);
         if (drawnCard) {
             console.log(`Player drew: ${drawnCard.project.title}`);
             return true;
         }
-        if (this.deck.length === 0 && this.discardPile.length === 0) { 
-             console.log("Player deck empty, taking fatigue damage!");
-             // Implement fatigue damage logic (e.g., increase damage each time)
-             // this.takeDamage(fatigueCounter++);
-             // this.uiManager?.showToast("Fatigue damage!", "error");
-        } else if (this.hand.length >= CONFIG.GAME.MAX_HAND_CARDS) {
+
+        // Handle conditions where no card was added to hand
+        if (this.hand.length >= CONFIG.GAME.MAX_HAND_CARDS) {
+            // Hand was full, card was automatically discarded by DeckManager
             this.uiManager?.showToast("Hand is full!", "warning");
-        } else {
-             console.log("Deck empty, but discard pile has cards. Reshuffling not implemented yet.");
+            return false; // No card added to hand
+        } else if (this.deck.length === 0 && this.discardPile.length === 0 && !isInitialDraw) {
+             // Deck and discard are empty, apply fatigue damage
+             const damage = this.fatigueCounter++;
+             console.log(`Player deck empty, taking ${damage} fatigue damage!`);
+             this.takeDamage(damage);
+             this.uiManager?.showToast(`Fatigue! Took ${damage} damage.`, "error");
+             // Update UI immediately after fatigue damage
+             if (this.uiManager?.updatePlayerResources) {
+                 this.uiManager.updatePlayerResources(this.sanity, this.patience, this.maxPatience, this.score);
+             }
+             return false; // No card drawn
+        } else if (this.deck.length === 0) {
+             // Deck is empty, but discard might have cards (reshuffling not implemented)
+             console.log("Deck empty, cannot draw.");
              this.uiManager?.showToast("Deck is empty!", "warning");
+             return false; // No card drawn
         }
-        return false;
+        return false; // Should not be reached, but safety net
     }
 
     playCard(cardId, gameState, opponent) { 
@@ -97,12 +113,12 @@ export class Player {
 
     startTurn() {
         this.maxPatience = Math.min(this.maxPatience + CONFIG.GAME.PATIENCE_PER_TURN, CONFIG.GAME.MAX_PATIENCE);
-        this.patience = this.maxPatience; 
+        this.patience = this.maxPatience;
         console.log(`Player Turn Start. Patience: ${this.patience}/${this.maxPatience}`);
 
-        this.drawCard(); 
+        this.drawCard(); // Fatigue check is handled inside drawCard
 
-        this.resetTurnState(); 
+        this.resetTurnState();
     }
 
     async triggerEndOfTurnEffects() {

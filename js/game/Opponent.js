@@ -15,6 +15,7 @@ export class Opponent {
         this.discardPile = [];
         this.patience = CONFIG.GAME.STARTING_PATIENCE;
         this.maxPatience = CONFIG.GAME.STARTING_PATIENCE;
+        this.fatigueCounter = 1; // Opponent fatigue (currently just logged)
     }
 
     initialize(projects) {
@@ -25,25 +26,41 @@ export class Opponent {
         this.discardPile = [];
         this.patience = CONFIG.GAME.STARTING_PATIENCE;
         this.maxPatience = CONFIG.GAME.STARTING_PATIENCE;
+        this.fatigueCounter = 1; // Reset fatigue counter
         this.drawStartingHand();
         console.log("Opponent initialized.");
     }
 
     drawStartingHand() {
-        for (let i = 0; i < CONFIG.GAME.STARTING_HAND_SIZE; i++) {
-            this.drawCard();
-        }
+         // Use the constant from CONFIG if it exists, otherwise default to 4
+         const startingHandSize = CONFIG.GAME.STARTING_HAND_SIZE || 4;
+         for (let i = 0; i < startingHandSize; i++) {
+             this.drawCard(true); // Don't count fatigue during initial draw
+         }
          console.log(`Opponent starting hand drawn: ${this.hand.length} cards.`);
     }
 
-    drawCard() {
-        const drawnCard = this.deckManager.drawCard(this.hand, this.deck, this.discardPile, CONFIG.GAME.MAX_HAND_CARDS * 2); 
+    drawCard(isInitialDraw = false) { // Add flag
+        // Opponent has a larger effective hand size to prevent discarding valuable cards? Maybe not needed.
+        const drawnCard = this.deckManager.drawCard(this.hand, this.deck, this.discardPile, CONFIG.GAME.MAX_HAND_CARDS);
         if (drawnCard) {
             console.log("Opponent drew a card.");
             return true;
         }
-        if (this.deck.length === 0 && this.discardPile.length === 0) {
-            console.log("Opponent deck empty.");
+
+        // Handle conditions where no card was added
+        if (this.hand.length >= CONFIG.GAME.MAX_HAND_CARDS) {
+             console.log("Opponent hand full, card discarded.");
+             return false;
+        } else if (this.deck.length === 0 && this.discardPile.length === 0 && !isInitialDraw) {
+             // Opponent fatigue (no sanity, so just log for now)
+             const damage = this.fatigueCounter++;
+             console.log(`Opponent deck empty, would take ${damage} fatigue damage!`);
+             this.uiManager?.showToast("Opponent is out of cards!", "info");
+             return false;
+        } else if (this.deck.length === 0) {
+             console.log("Opponent deck empty.");
+             return false;
         }
         return false;
     }
@@ -52,8 +69,8 @@ export class Opponent {
         this.maxPatience = Math.min(this.maxPatience + CONFIG.GAME.PATIENCE_PER_TURN, CONFIG.GAME.MAX_PATIENCE);
         this.patience = this.maxPatience;
         console.log(`Opponent Turn Start. Patience: ${this.patience}/${this.maxPatience}`);
-        this.drawCard(); 
-        this.resetTurnState(); 
+        this.drawCard(); // Fatigue check handled inside drawCard
+        this.resetTurnState();
     }
 
     async performTurnActions() {

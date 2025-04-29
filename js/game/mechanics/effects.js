@@ -1,25 +1,13 @@
-export function applyCardEffects(card, gameEngine) {
-    // Handle card abilities based on their descriptions
-    const abilityText = card.ability.toLowerCase();
-    
-    if (abilityText.includes('draw a card')) {
-        gameEngine.drawCard();
-    }
-    
-    if (abilityText.includes('restore') && abilityText.includes('sanity')) {
-        // Extract number from the ability text (e.g., "Restore 1 Sanity")
-        const match = abilityText.match(/restore (\d+) sanity/);
-        if (match && match[1]) {
-            const amount = parseInt(match[1]);
-            gameEngine.healSanity(amount);
-        }
-    }
-    
-    if (abilityText.includes('gain') && abilityText.includes('+1/+1')) {
-        // Apply +1/+1 buff
-        card.buff(1, 1);
-    }
-    
-    // Other ability effects can be added here
-}
+// This file is deprecated.
+// Specific effect triggers are handled in abilities.js (onPlay, onDeath, onDamaged, endOfTurn).
+// Aura effects are handled in auras.js.
+// Complex text parsing logic originally intended for this file has not been implemented
+// in favor of more direct trigger functions in abilities.js.
 
+console.warn("js/game/mechanics/effects.js is deprecated and likely unused.");
+
+export function applyCardEffects(card, gameEngine) {
+    // This function is no longer the primary way effects are applied.
+    // Leaving it empty to avoid breaking imports, but it should ideally be removed
+    // along with its imports if confirmed unused.
+}

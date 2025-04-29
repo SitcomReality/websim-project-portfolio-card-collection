@@ -8,7 +8,7 @@ export const CONFIG = {
         MIN_HEALTH: 1,
         MAX_HEALTH: 10,
     },
-    
+
     // Game mechanics
     GAME: {
         STARTING_SANITY: 30,
@@ -18,8 +18,9 @@ export const CONFIG = {
         MAX_BOARD_CARDS: 7,
         MAX_HAND_CARDS: 10,
         STARTING_DECK_SIZE: 30,
+        STARTING_HAND_SIZE: 4, 
     },
-    
+
     // Categories
     CATEGORIES: [
         'Tools',
@@ -27,7 +28,7 @@ export const CONFIG = {
         'Informational',
         'Motley'
     ],
-    
+
     // Tags
     TAGS: [
         'WIP',
@@ -36,7 +37,7 @@ export const CONFIG = {
         'Popular',
         'Abandonware'
     ],
-    
+
     // Sample projects with defined attributes for gameplay
     SAMPLE_PROJECTS: [
         {
@@ -116,4 +117,3 @@ export const CONFIG = {
         }
     ]
 };
-

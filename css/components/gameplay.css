@@ -15,10 +15,22 @@
     align-items: center;
 }
 
+.stat-value {
+    transition: color 0.3s ease, text-shadow 0.3s ease; 
+}
+
 .sanity .stat-value {
-    color: #e74c3c;
+    color: #2ecc71; 
     font-weight: bold;
-    text-shadow: 0 0 5px rgba(231, 76, 60, 0.7);
+    text-shadow: 0 0 5px rgba(46, 204, 113, 0.7);
+}
+.sanity .stat-value.value-decreased { 
+    color: #e74c3c; 
+    text-shadow: 0 0 8px rgba(231, 76, 60, 1);
+}
+.sanity .stat-value.value-increased { 
+    color: #a5ffcf; 
+    text-shadow: 0 0 8px rgba(46, 204, 113, 1);
 }
 
 .patience .stat-value {
@@ -27,11 +39,22 @@
     text-shadow: 0 0 5px rgba(52, 152, 219, 0.7);
 }
 
+.score .stat-value {
+    color: #f1c40f; 
+    font-weight: bold;
+    text-shadow: 0 0 5px rgba(241, 196, 15, 0.7);
+}
+
 .battlefield {
     display: flex;
     flex-direction: column;
     gap: var(--spacing-md);
     margin-bottom: var(--spacing-md);
+    transition: box-shadow 0.3s ease; 
+}
+
+.battlefield.combat-active {
+    box-shadow: 0 0 15px 5px rgba(231, 76, 60, 0.6); 
 }
 
 .opponent-board, .player-side {
@@ -47,11 +70,12 @@
     padding: var(--spacing-sm);
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: center; 
     gap: var(--spacing-sm);
     border: 1px solid var(--accent-color);
     box-shadow: inset 0 0 10px rgba(98, 72, 161, 0.3);
     overflow-x: auto;
+    transition: background-color 0.3s ease; 
 }
 
 .hand {
@@ -61,10 +85,25 @@
     padding: var(--spacing-sm);
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: center; 
     overflow-x: auto;
     border: 1px solid var(--accent-color);
     box-shadow: inset 0 0 10px rgba(98, 72, 161, 0.3);
+    transition: background-color 0.3s ease; 
+}
+
+.hand.disabled {
+    background-color: rgba(40, 40, 40, 0.7); 
+    cursor: not-allowed;
+}
+.hand.disabled .card {
+    opacity: 0.7;
+    pointer-events: none; 
+}
+
+.board.disabled { 
+}
+.board.disabled .card {
 }
 
 .game-controls {
@@ -79,11 +118,212 @@
     transition: all 0.3s ease;
 }
 
-.game-controls button:hover {
+.game-controls button:hover:not(:disabled) {
     background-color: var(--primary-color);
     box-shadow: 0 0 10px rgba(142, 121, 211, 0.7);
 }
 
-/* Hover effect specific to gameplay cards */
-/* Note: This part was not fully specified in the plan, 
-         so it's left as is for now. 
+.game-controls button:disabled {
+    background-color: #555;
+    color: #aaa;
+    cursor: not-allowed;
+    box-shadow: none;
+    border-color: #444;
+}
+
+.opponent-played {
+    animation: opponentPlay 0.5s ease-out;
+}
+@keyframes opponentPlay {
+    0% { transform: translateY(-20px) scale(1.1); opacity: 0.8; }
+    100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.buffed {
+    animation: buffEffect 0.4s ease-in-out;
+}
+@keyframes buffEffect {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.15); filter: brightness(1.3); }
+}
+
+.stat-changed {
+    animation: statChangeEffect 0.5s ease-out;
+}
+@keyframes statChangeEffect {
+    0%, 100% { color: initial; } 
+    50% { color: yellow; transform: scale(1.2); }
+}
+
+.hit-by-effect {
+     animation: hitEffect 0.3s ease-in-out;
+}
+@keyframes hitEffect {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(0.5) contrast(2); }
+}
+
+.effect-trigger {
+     animation: triggerEffectPulse 0.5s ease-in-out;
+}
+@keyframes triggerEffectPulse {
+    0%, 100% { box-shadow: 0 0 5px rgba(255, 255, 100, 0); }
+    50% { box-shadow: 0 0 15px 5px rgba(255, 255, 100, 0.7); }
+}
+
+.effect-trigger-heal {
+     animation: triggerHealPulse 0.5s ease-in-out;
+}
+@keyframes triggerHealPulse {
+    0%, 100% { box-shadow: 0 0 5px rgba(100, 255, 100, 0); }
+    50% { box-shadow: 0 0 15px 5px rgba(100, 255, 100, 0.7); }
+}
+
+.attacking {
+     box-shadow: 0 0 10px 3px rgba(231, 76, 60, 0.7); 
+     z-index: 10; 
+}
+
+.hit {
+     animation: hitShake 0.4s ease-in-out;
+}
+@keyframes hitShake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    50% { transform: translateX(4px); }
+    75% { transform: translateX(-2px); }
+}
+
+.destroyed {
+     animation: destroyFadeOut 0.6s ease-out forwards;
+}
+@keyframes destroyFadeOut {
+    0% { opacity: 1; transform: scale(1) rotate(0); }
+    50% { transform: scale(1.1) rotate(5deg); }
+    100% { opacity: 0; transform: scale(0.5) rotate(-10deg); }
+}
+
+.direct-attacking {
+    animation: directAttackPulse 0.6s ease-in-out;
+}
+@keyframes directAttackPulse {
+    0%, 100% { transform: scale(1); box-shadow: none; }
+    50% { transform: scale(1.1); box-shadow: 0 0 10px 3px rgba(231, 76, 60, 0.7); }
+}
+
+.stat.direct-hit {
+    animation: statHitShake 0.6s ease-in-out;
+    background-color: rgba(231, 76, 60, 0.3);
+    border-radius: 4px;
+}
+@keyframes statHitShake {
+     0%, 100% { transform: scale(1); }
+     25% { transform: scale(1.1) translateX(-3px); }
+     50% { transform: scale(0.9) translateX(3px); }
+     75% { transform: scale(1.05) translateX(-1px); }
+}
+
+.gameplay-card {
+    transition: transform 0.3s ease, box-shadow 0.3s ease, opacity 0.3s ease;
+}
+
+.hand-card:hover {
+    transform: translateY(-10px) scale(1.05);
+    z-index: 10; 
+    box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+}
+
+.hand-card.is-playable {
+    box-shadow: 0 0 12px 4px rgba(46, 204, 113, 0.7); 
+}
+.hand-card.is-playable:hover {
+    box-shadow: 0 5px 15px rgba(0,0,0,0.3), 0 0 15px 5px rgba(80, 220, 140, 0.8); 
+}
+
+.cannot-play {
+    animation: shake 0.5s ease-in-out;
+}
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-5px); }
+    40%, 80% { transform: translateX(5px); }
+}
+
+.has-shield {
+    box-shadow: inset 0 0 0 3px rgba(52, 152, 219, 0.8), 0 0 8px rgba(52, 152, 219, 0.5); 
+}
+
+.is-stealthed {
+    opacity: 0.7;
+    filter: saturate(0.5);
+}
+.is-stealthed:hover {
+     opacity: 0.85; 
+}
+
+.can-attack {
+    outline: 2px solid rgba(241, 196, 15, 0.7); 
+    outline-offset: 1px;
+}
+
+#toast-container {
+}
+
+.toast {
+    padding: 10px 20px;
+    border-radius: 5px;
+    color: white;
+    font-size: 0.9rem;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+}
+
+.toast-info {
+    background-color: rgba(52, 152, 219, 0.9); 
+}
+
+.toast-warning {
+    background-color: rgba(241, 196, 15, 0.9); 
+}
+
+.toast-error {
+    background-color: rgba(231, 76, 60, 0.9); 
+}
+
+#game-over-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.8);
+    display: none; 
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    color: white;
+    text-align: center;
+}
+
+.game-over-content {
+    background-color: var(--dark-color);
+    padding: 40px;
+    border-radius: 10px;
+    border: 2px solid var(--primary-color);
+    box-shadow: 0 0 20px rgba(142, 121, 211, 0.7);
+}
+
+.game-over-content h2 {
+    font-size: 2.5rem;
+    margin-bottom: 20px;
+    color: var(--primary-color);
+}
+
+#game-over-message {
+    font-size: 1.2rem;
+    margin-bottom: 30px;
+}
+
+#game-over-restart {
+    padding: 12px 25px;
+    font-size: 1.1rem;
+}
