@@ -13,10 +13,22 @@ export class Gameplay {
         // Initialize the Game Engine and pass the UIManager
         this.gameEngine = new GameEngine(this.gameProjects, this.uiManager);
 
-        // DOM Element References - remain the same
+        // Add reference from UIManager back to this Gameplay instance for global updates if needed
+        // Be careful with circular dependencies, might prefer an event bus later
+        this.uiManager.gameplayUpdater = this.updateUI.bind(this);
+        this.uiManager.updateGameControls = this.updateGameControls.bind(this); // Allow UIManager to trigger control updates
+
+        // DOM Element References
         this.playerBoardElement = document.getElementById('player-board');
         this.playerHandElement = document.getElementById('player-hand');
         this.opponentBoardElement = document.getElementById('opponent-side');
+        // Ensure these elements exist in the HTML before proceeding
+        if (!this.playerBoardElement || !this.playerHandElement || !this.opponentBoardElement) {
+             console.error("Critical gameplay elements (boards, hand) not found in DOM!");
+             // Handle error appropriately, maybe throw or prevent initialization
+             return;
+        }
+
         this.sanityValueElement = document.getElementById('sanity-value');
         this.patienceValueElement = document.getElementById('patience-value');
         this.patienceMaxElement = document.getElementById('patience-max');
@@ -27,7 +39,6 @@ export class Gameplay {
         } else {
             this.scoreValueElement = scoreElement;
         }
-        // Add references for gameplay controls if needed later
         this.drawButton = document.getElementById('draw-card');
         this.endTurnButton = document.getElementById('end-turn');
         this.restartButton = document.getElementById('restart-game');
@@ -38,7 +49,6 @@ export class Gameplay {
     initialize() {
         console.log("Gameplay: Initializing...");
         this.gameEngine.startGame();
-        this.bindCardEvents(); // Bind events after initial render setup
         this.updateUI(); // Initial full UI sync
         console.log("Gameplay Initialized and UI Updated.");
     }
@@ -46,13 +56,18 @@ export class Gameplay {
     restartGame() {
         console.log("Gameplay: Restarting game...");
         this.gameEngine.startGame();
-        this.bindCardEvents(); // Re-bind events after restart potentially clears elements
         this.updateUI();
         this.uiManager.showToast("New Game Started!");
     }
 
     // Central UI Update Function
     updateUI() {
+        // Add checks for critical elements
+        if (!this.playerBoardElement || !this.playerHandElement || !this.opponentBoardElement) {
+             console.error("Cannot update UI: Missing critical gameplay elements.");
+             return;
+        }
+
         const gameState = this.gameEngine.getGameState();
         const playerState = this.gameEngine.getPlayerState();
         const opponentState = this.gameEngine.getOpponentState();
@@ -74,14 +89,16 @@ export class Gameplay {
         this.renderHand(this.playerHandElement, playerState.hand);
 
         // Update Opponent Board
-        this.renderBoard(this.opponentBoardElement, opponentState.board, true);
+        // Ensure opponentState.board exists before passing it
+        this.renderBoard(this.opponentBoardElement, opponentState.board || [], true); // Use empty array if undefined
 
         // Update Game State UI (Turn indicator, buttons)
-        this.updateGameControls(gameState);
+        this.updateGameControls(gameState); // Use internal method
 
         if (gameState.gameOver) {
             console.log("Game is over, final UI state.");
-            // UIManager handles displaying the game over message/overlay
+            // UIManager might handle displaying the game over message/overlay based on gameState
+            this.uiManager.showGameOver?.(gameState.winner, playerState.score, gameState.turn);
         }
 
         console.log("UI Update Complete.");
@@ -89,89 +106,146 @@ export class Gameplay {
 
     // Helper function to render a board (player or opponent)
     renderBoard(boardElement, boardCards, isOpponent) {
-        // Preserve existing elements with matching IDs to potentially keep animations smooth
-        const existingCardIds = new Set();
-        const cardsToRemove = [];
+        if (!boardElement) {
+             console.error("RenderBoard failed: boardElement is null or undefined.");
+             return;
+        }
+         if (!Array.isArray(boardCards)) {
+             console.error("RenderBoard failed: boardCards is not an array.", boardCards);
+             boardCards = []; // Attempt to recover by using an empty array
+         }
 
-        // Identify existing cards and mark for potential removal
-        boardElement.querySelectorAll('.card').forEach(el => {
+        // Preserve existing elements with matching IDs to potentially keep animations smooth
+        const currentCardIdsOnBoard = new Set(boardCards.map(c => c.id));
+        const elementsToRemove = [];
+
+        // Identify elements to remove
+        boardElement.querySelectorAll('.card[data-card-id]').forEach(el => {
             const cardId = el.dataset.cardId;
-            if (cardId) {
-                existingCardIds.add(cardId);
-            } else {
-                cardsToRemove.push(el); // Remove elements without ID just in case
+            if (!currentCardIdsOnBoard.has(cardId)) {
+                elementsToRemove.push(el);
             }
         });
 
-        // Remove elements without a valid ID
-        cardsToRemove.forEach(el => boardElement.removeChild(el));
+        // Remove elements that are no longer in the logical board state
+        elementsToRemove.forEach(el => {
+            console.log(`Removing stale card ${el.dataset.cardId} from ${isOpponent ? 'opponent' : 'player'} board UI.`);
+             // Check if UIManager is tracking this before unregistering
+             if (this.uiManager.cardElements.has(el.dataset.cardId)) {
+                 this.uiManager.unregisterCardElement(el.dataset.cardId); // Let UIManager handle DOM removal
+             } else if (el.parentNode) {
+                 // Fallback if UIManager somehow lost track
+                 el.parentNode.removeChild(el);
+             }
+        });
 
         // Add or update cards
         boardCards.forEach(gameCard => {
-            let cardElement = this.uiManager.getCardElement(gameCard); // Check if UIManager already tracks it
-            if (!cardElement || cardElement.parentElement !== boardElement) {
-                // Card element doesn't exist or is in the wrong place (e.g., moved from hand)
-                cardElement = this.uiManager.cardElements.get(gameCard.id); // Get from map if exists
-                if (cardElement && cardElement.parentElement) {
-                    cardElement.parentElement.removeChild(cardElement); // Remove from old parent (e.g., hand)
+            let cardElement = boardElement.querySelector(`[data-card-id="${gameCard.id}"]`);
+
+            if (!cardElement) {
+                // Card not found on this specific board element, create/move it
+                const existingElement = this.uiManager.cardElements.get(gameCard.id);
+
+                if (existingElement && existingElement.parentElement !== boardElement) {
+                     // Card exists elsewhere (e.g., hand), move it
+                     console.log(`Moving card ${gameCard.id} to ${isOpponent ? 'opponent' : 'player'} board.`);
+                     existingElement.parentElement.removeChild(existingElement); // Remove from old parent
+                     cardElement = existingElement; // Reuse the element
+                     cardElement.className = 'card gameplay-card board-card card-small game-card-active'; // Reset classes
+                     boardElement.appendChild(cardElement); // Add to the new board
+                } else if (!existingElement) {
+                     // Card is completely new to the UI
+                     console.log(`Rendering new card ${gameCard.id} to ${isOpponent ? 'opponent' : 'player'} board.`);
+                     const cardComponent = new Card(gameCard.project, true); // True for gameplay card
+                     cardElement = cardComponent.createCardElement();
+                     cardElement.classList.add('gameplay-card', 'board-card', 'card-small', 'game-card-active');
+                     this.uiManager.registerCardElement(gameCard.id, cardElement); // Register new element
+                     boardElement.appendChild(cardElement); // Add to the board
+                } else {
+                    // Element exists and is already on this board (should be rare with above logic, but safe)
+                    cardElement = existingElement;
                 }
-
-                const cardComponent = new Card(gameCard.project, true); // True for gameplay card
-                cardElement = cardComponent.createCardElement();
-                cardElement.classList.add('board-card', 'card-small');
-                // Force back view for board cards - could use a specific class or data attribute
-                cardElement.classList.add('game-card-active'); // Assuming this shows back
-
-                this.uiManager.registerCardElement(gameCard.id, cardElement); // Register new element
-                boardElement.appendChild(cardElement); // Add to the board
-                console.log(`Rendered new card ${gameCard.id} to ${isOpponent ? 'opponent' : 'player'} board.`);
-            } else {
-                // Card already exists on this board, just update stats/state
-                this.updateCardElement(cardElement, gameCard);
             }
-            existingCardIds.delete(gameCard.id); // Mark this card as processed
-        });
 
-        // Remove cards that are no longer on the logical board
-        existingCardIds.forEach(cardIdToRemove => {
-            const elementToRemove = boardElement.querySelector(`[data-card-id="${cardIdToRemove}"]`);
-            if (elementToRemove) {
-                console.log(`Removing stale card ${cardIdToRemove} from ${isOpponent ? 'opponent' : 'player'} board UI.`);
-                this.uiManager.unregisterCardElement(cardIdToRemove); // Let UIManager handle removal/cleanup
-                // Note: unregisterCardElement should handle the DOM removal
-            }
+            // Update the card's visual state regardless of whether it was new or existing
+            this.updateCardElement(cardElement, gameCard);
+            // Add event listeners if needed for board cards (e.g., targeting)
+             // cardElement.removeEventListener('click', this.handlePlayCardClick); // Remove hand listener
+             // Add board card listeners here if required
         });
     }
 
     // Helper function to render a hand
     renderHand(handElement, handCards) {
-        handElement.innerHTML = ''; // Clear previous state is simpler for hand
-        this.uiManager.cardElements = new Map([...this.uiManager.cardElements.entries()]
-            .filter(([id, el]) => el.closest('#player-board, #opponent-side'))); // Clear hand cards from map
+         if (!handElement) {
+             console.error("RenderHand failed: handElement is null or undefined.");
+             return;
+         }
+          if (!Array.isArray(handCards)) {
+             console.error("RenderHand failed: handCards is not an array.", handCards);
+             handCards = []; // Attempt to recover by using an empty array
+         }
 
-        handCards.forEach(gameCard => {
-            const cardComponent = new Card(gameCard.project, true);
-            const cardElement = cardComponent.createCardElement();
 
-            cardElement.classList.add('hand-card', 'card-small');
-            // Ensure hand cards show front initially, maybe flip on hover/click?
-            // For now, keep flipped state default. Add interaction if needed.
-            cardElement.classList.add('game-card-active'); // Show back with stats by default
+        // More efficient hand update: Track existing, add new, remove old
+        const currentCardIdsInHand = new Set(handCards.map(c => c.id));
+        const elementsToRemove = [];
+        const existingElements = new Map(); // Track elements currently in the hand DOM
 
-            this.updateCardElement(cardElement, gameCard); // Set stats/state
-
-            // Add play card interaction
-            cardElement.addEventListener('click', () => {
-                this.handlePlayCardClick(gameCard.id, cardElement);
-            });
-
-            this.uiManager.registerCardElement(gameCard.id, cardElement); // Register card
-            handElement.appendChild(cardElement);
+        // Identify elements to remove or keep
+        handElement.querySelectorAll('.card[data-card-id]').forEach(el => {
+            const cardId = el.dataset.cardId;
+            if (!currentCardIdsInHand.has(cardId)) {
+                elementsToRemove.push(el);
+            } else {
+                existingElements.set(cardId, el);
+            }
         });
+
+        // Remove elements no longer in hand
+        elementsToRemove.forEach(el => {
+             console.log(`Removing stale card ${el.dataset.cardId} from hand UI.`);
+              if (this.uiManager.cardElements.has(el.dataset.cardId)) {
+                 this.uiManager.unregisterCardElement(el.dataset.cardId);
+             } else if (el.parentNode) {
+                 el.parentNode.removeChild(el);
+             }
+        });
+
+
+        // Add or update cards
+        handCards.forEach(gameCard => {
+            let cardElement = existingElements.get(gameCard.id);
+
+            if (!cardElement) {
+                // Card is new to the hand (drawn or returned)
+                console.log(`Rendering new card ${gameCard.id} to hand.`);
+                const cardComponent = new Card(gameCard.project, true);
+                cardElement = cardComponent.createCardElement();
+                cardElement.classList.add('gameplay-card', 'hand-card', 'card-small', 'game-card-active');
+                this.uiManager.registerCardElement(gameCard.id, cardElement);
+                handElement.appendChild(cardElement);
+
+                // Add play card interaction ONLY to hand cards
+                // Use a unique handler reference or manage listeners carefully
+                cardElement.removeEventListener('click', this.boundPlayCardHandler); // Remove previous if any
+                // Create a bound version of the handler to ensure 'this' context
+                this.boundPlayCardHandler = this.handlePlayCardClick.bind(this, gameCard.id, cardElement);
+                cardElement.addEventListener('click', this.boundPlayCardHandler);
+
+            }
+
+             // Always update the element's state
+             this.updateCardElement(cardElement, gameCard);
+        });
+
+        // Ensure cards overlap correctly if needed (adjust CSS or JS positioning)
     }
 
-    // Helper to update existing card element's visuals
     updateCardElement(cardElement, gameCard) {
+        if (!cardElement || !gameCard) return; // Safety check
+
         cardElement.dataset.cardId = gameCard.id; // Ensure ID is set
 
         const powerEl = cardElement.querySelector('.card-power');
@@ -183,30 +257,34 @@ export class Gameplay {
         if (costEl) costEl.textContent = gameCard.cost;
 
         // Update status indicators
-        cardElement.classList.toggle('has-shield', gameCard.hasShield);
-        cardElement.classList.toggle('is-stealthed', gameCard.isStealthed);
-        // Add can-attack indicator?
-        cardElement.classList.toggle('can-attack', gameCard.canAttack); // Example class
+        cardElement.classList.toggle('has-shield', !!gameCard.hasShield);
+        cardElement.classList.toggle('is-stealthed', !!gameCard.isStealthed);
+        cardElement.classList.toggle('can-attack', !!gameCard.canAttack && gameCard.power > 0); // Show only if can attack AND has power > 0
+
+        // Indicate if card is playable based on current patience
+        const playerState = this.gameEngine.getPlayerState(); // Get current patience
+        const isPlayable = gameCard.canBePlayed(playerState.patience) && playerState.board.length < CONFIG.GAME.MAX_BOARD_CARDS;
+        cardElement.classList.toggle('is-playable', isPlayable && this.gameEngine.isPlayerTurn() && !this.gameEngine.isGameOver());
     }
 
-    handlePlayCardClick(cardId, cardElement) {
+    handlePlayCardClick(cardId, cardElement) { // cardElement might not be needed here anymore
         if (!this.gameEngine.isPlayerTurn() || this.gameEngine.isGameOver()) return;
 
         console.log(`Attempting to play card: ${cardId}`);
-        const played = this.gameEngine.playCard(cardId); // playCard now returns boolean
+        const played = this.gameEngine.playCard(cardId); // Engine handles logic
 
         if (played) {
             console.log(`Card ${cardId} played successfully.`);
-            // Card moved from hand to board logically. UI update will handle visual move.
-            this.updateUI();
+            // UI update will be triggered after successful play confirmation maybe?
+            // Or engine signals back via UIManager?
+             this.updateUI(); // For now, trigger full update after successful play
         } else {
             console.log(`Card ${cardId} could not be played.`);
-            // Visual feedback handled by UIManager called within Player.playCard
-            // this.uiManager.animateCardCannotPlay(cardId); // Ensure this is called from Player logic
+            // Feedback (e.g., shake animation) is triggered within Player.playCard via UIManager
         }
     }
 
-    // Player Actions (delegated to engine)
+    // --- Player Actions ---
     drawCard() {
         if (!this.gameEngine.isPlayerTurn() || this.gameEngine.isGameOver()) return;
         const drew = this.gameEngine.playerDrawCard();
@@ -219,38 +297,26 @@ export class Gameplay {
 
     endTurn() {
         if (!this.gameEngine.isPlayerTurn() || this.gameEngine.isGameOver()) return;
+        this.updateGameControls(this.gameEngine.getGameState()); // Disable controls immediately
+        // Engine.endTurn() handles the async flow and subsequent UI updates via TurnManager/UIManager
         this.gameEngine.endTurn();
-        // Engine handles turn progression, AI, combat.
-        // The endTurn process is now async because of AI and combat delays.
-        // We need to update the UI *after* the opponent's turn and combat are fully resolved.
-        // This is handled by the TurnManager calling updateUI via the uiManager reference.
-        // For now, we disable controls immediately.
-        this.updateGameControls(this.gameEngine.getGameState());
     }
 
+    // --- Control Updates ---
     updateGameControls(gameState) {
+         if (!this.drawButton || !this.endTurnButton || !this.restartButton) return; // Safety check
+
         const isPlayerTurn = gameState.isPlayerTurn;
         const isGameOver = gameState.gameOver;
 
         // Enable/disable buttons based on game state
         this.drawButton.disabled = !isPlayerTurn || isGameOver;
         this.endTurnButton.disabled = !isPlayerTurn || isGameOver;
-        this.restartButton.disabled = false; // Always allow restart? Or only when game over?
+        this.restartButton.disabled = false; // Always allow restart
 
-        // Disable card interactions if not player's turn or game over
-        this.playerHandElement.classList.toggle('disabled', !isPlayerTurn || isGameOver);
-        this.playerBoardElement.classList.toggle('disabled', !isPlayerTurn || isGameOver); // Can't target own cards? Maybe enable later for abilities.
-        this.opponentBoardElement.classList.toggle('disabled', !isPlayerTurn || isGameOver); // Can't target opponent cards? Maybe enable later for abilities.
-
-        // Highlight whose turn it is (optional)
-        // Example: document.body.classList.toggle('player-turn', isPlayerTurn && !isGameOver);
-        // Example: document.body.classList.toggle('opponent-turn', !isPlayerTurn && !isGameOver);
-    }
-
-    bindCardEvents() {
-        // Event delegation for card clicks might be more efficient if boards get very large
-        // For now, direct binding in renderHand is okay.
-        // This function could be used to set up delegated listeners on the containers if needed.
-        console.log("Card events bound (or re-bound).");
+        // Add/remove 'disabled' class for visual styling of interaction areas
+        this.playerHandElement?.classList.toggle('disabled', !isPlayerTurn || isGameOver);
+        this.playerBoardElement?.classList.toggle('disabled', true); // Player board cards usually not interactive directly
+        this.opponentBoardElement?.classList.toggle('disabled', true); // Opponent board cards usually not interactive directly
     }
 }

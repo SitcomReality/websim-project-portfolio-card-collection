@@ -4,14 +4,17 @@ import { DeckManager } from './DeckManager.js';
 import { Player } from './Player.js';
 import { Opponent } from './Opponent.js';
 import { TurnManager } from './TurnManager.js';
+import { CombatResolver } from './mechanics/combat.js'; // Import actual combat resolver
 
 export class GameEngine {
-    constructor(projects, uiManager) { 
-        this.allProjects = projects.filter(p => p.category); 
-        this.uiManager = uiManager; 
+    constructor(projects, uiManager) {
+        this.allProjects = projects.filter(p => p.category);
+        this.uiManager = uiManager;
+        this.CONFIG = CONFIG; // Make config accessible within engine instance if needed
 
         if (!this.uiManager) {
             console.warn("GameEngine created without a UIManager. UI updates and animations will be disabled.");
+            // Create a dummy UIManager to prevent errors
             this.uiManager = {
                 updatePlayerResources: () => {},
                 updateBoard: () => {},
@@ -29,6 +32,7 @@ export class GameEngine {
                 showCombatEnd: () => console.log("UI (Dummy): Combat End"),
                 showGameOver: (winner) => console.log(`UI (Dummy): Game Over! Winner: ${winner}`),
                 delay: async (ms) => new Promise(resolve => setTimeout(resolve, ms)),
+                cardElements: new Map() // Add the map to the dummy as well
             };
         }
 
@@ -36,8 +40,13 @@ export class GameEngine {
         this.deckManager = new DeckManager();
         this.player = new Player(this.deckManager, this.uiManager);
         this.opponent = new Opponent(this.deckManager, this.uiManager);
-        this.turnManager = new TurnManager(this.gameState, this.player, this.opponent, this.uiManager);
 
+        // Pass the *actual* CombatResolver to TurnManager
+        this.combatResolver = new CombatResolver(this, this.uiManager); // Pass gameEngine instance
+        this.turnManager = new TurnManager(this.gameState, this.player, this.opponent, this.uiManager, this.combatResolver); // Pass resolver
+
+
+        // Give components references to the engine for broader actions if needed
         this.turnManager.gameEngine = this;
         this.player.gameEngine = this;
         this.opponent.gameEngine = this;
@@ -49,25 +58,48 @@ export class GameEngine {
         this.gameState.reset();
         this.player.initialize(this.allProjects);
         this.opponent.initialize(this.allProjects);
-        this.turnManager.startGame(); 
+        this.turnManager.startGame();
 
+        // Initial UI Update should be handled by the component managing the engine (Gameplay.js)
         console.log("GameEngine: Game ready.");
     }
 
     playerDrawCard() {
         if (!this.gameState.isPlayerCurrentTurn() || this.gameState.isGameOver()) return false;
-        return this.player.drawCard();
+        const drew = this.player.drawCard();
+        if (drew) {
+             // UI update should be triggered by the caller (Gameplay.js)
+             return true;
+        }
+        return false;
     }
 
     playCard(cardId) {
         if (!this.gameState.isPlayerCurrentTurn() || this.gameState.isGameOver()) return false;
-        return this.player.playCard(cardId, this.getOpponentState().board);
+        // Pass opponent board reference for potential targeting in effects
+        const played = this.player.playCard(cardId, this.gameState, this.opponent);
+        if (played) {
+            // UI update should be triggered by the caller (Gameplay.js)
+             return true;
+        }
+         return false;
     }
 
     endTurn() {
         if (!this.gameState.isPlayerCurrentTurn() || this.gameState.isGameOver()) return;
-        this.turnManager.playerEndTurn();
+        // TurnManager now handles the async flow including opponent turn and combat
+        this.turnManager.playerEndTurn().then(() => {
+             // Update UI after the entire turn sequence (opponent + combat) is complete
+             // This might be better handled by TurnManager calling a general update function via UIManager
+             console.log("Async turn sequence completed.");
+              this.uiManager?.updateUI?.(); // Example: If UIManager had a general update method
+        }).catch(error => {
+            console.error("Error during turn sequence:", error);
+            // Handle potential errors during the turn
+        });
     }
+
+    // --- State Getters ---
 
     getGameState() {
         return {
@@ -84,19 +116,34 @@ export class GameEngine {
             patience: this.player.getPatience(),
             maxPatience: this.player.getMaxPatience(),
             score: this.player.getScore(),
-            hand: this.player.getHand(), 
-            board: this.player.getBoard(), 
+            hand: this.player.getHand(),
+            board: this.player.getBoard(),
             deckCount: this.player.deck.length,
             discardCount: this.player.discardPile.length,
         };
     }
 
     getOpponentState() {
+        // Opponent's hand content is usually hidden, return count instead.
+        // Return board content as it's visible.
         return {
             patience: this.opponent.getPatience(),
             maxPatience: this.opponent.getMaxPatience(),
-            handCount: this.opponent.hand.length,
-            hand: this.opponent.getHand
+            handCount: this.opponent.hand.length, // Use hand count
+            // hand: this.opponent.getHand(), // Don't expose opponent's hand cards directly
+            board: this.opponent.getBoard(), // Expose opponent's board
+            deckCount: this.opponent.deck.length,
+            discardCount: this.opponent.discardPile.length,
         };
+    }
+
+    // Allow external access to check if it's the player's turn
+    isPlayerTurn() {
+        return this.gameState.isPlayerCurrentTurn();
+    }
+
+     // Allow external access to check if game is over
+    isGameOver() {
+        return this.gameState.isGameOver();
     }
 }
