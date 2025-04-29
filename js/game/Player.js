@@ -1,10 +1,11 @@
 import { CONFIG } from '../config/constants.js';
-import { applyOnPlayEffects, applyAuraEffects } from './mechanics/abilities.js';
+import { applyOnPlayEffects, applyAuraEffects, applyEndOfTurnEffects } from './mechanics/abilities.js';
 
 export class Player {
     constructor(deckManager, uiManager) {
         this.deckManager = deckManager;
         this.uiManager = uiManager;
+        this.gameEngine = null;
 
         this.deck = [];
         this.hand = [];
@@ -42,15 +43,21 @@ export class Player {
             console.log(`Player drew: ${drawnCard.project.title}`);
             return true;
         }
-        if (this.hand.length >= CONFIG.GAME.MAX_HAND_CARDS) {
+        if (this.deck.length === 0 && this.discardPile.length === 0) { 
+             console.log("Player deck empty, taking fatigue damage!");
+             // Implement fatigue damage logic (e.g., increase damage each time)
+             // this.takeDamage(fatigueCounter++);
+             // this.uiManager?.showToast("Fatigue damage!", "error");
+        } else if (this.hand.length >= CONFIG.GAME.MAX_HAND_CARDS) {
             this.uiManager?.showToast("Hand is full!", "warning");
-        } else if (this.deck.length === 0) {
-            this.uiManager?.showToast("Deck is empty!", "warning");
+        } else {
+             console.log("Deck empty, but discard pile has cards. Reshuffling not implemented yet.");
+             this.uiManager?.showToast("Deck is empty!", "warning");
         }
         return false;
     }
 
-    playCard(cardId, gameState, opponent) {
+    playCard(cardId, gameState, opponent) { 
         const cardIndex = this.hand.findIndex(c => c.id === cardId);
         if (cardIndex === -1) {
             console.error(`Player card with ID ${cardId} not found in hand.`);
@@ -62,6 +69,7 @@ export class Player {
         if (!cardToPlay.canBePlayed(this.patience)) {
             console.log(`Cannot play ${cardToPlay.project.title}, costs ${cardToPlay.cost}, have ${this.patience} Patience.`);
             this.uiManager?.animateCardCannotPlay(cardToPlay.id);
+            this.uiManager?.showToast(`Not enough Patience (${cardToPlay.cost} required)`, "warning");
             return false;
         }
 
@@ -77,9 +85,9 @@ export class Player {
         console.log(`Player played ${playedCard.project.title}. Patience left: ${this.patience}`);
 
         this.board.push(playedCard);
-        playedCard.canAttack = false;
+        playedCard.canAttack = false; 
 
-        applyOnPlayEffects(playedCard, this.board, opponent.board, gameState, true, this.uiManager);
+        applyOnPlayEffects(playedCard, this.board, opponent.board, gameState, true, this.uiManager, this.gameEngine);
 
         applyAuraEffects(this.board, this.uiManager);
         applyAuraEffects(opponent.board, this.uiManager);
@@ -89,12 +97,17 @@ export class Player {
 
     startTurn() {
         this.maxPatience = Math.min(this.maxPatience + CONFIG.GAME.PATIENCE_PER_TURN, CONFIG.GAME.MAX_PATIENCE);
-        this.patience = this.maxPatience;
-        console.log(`Player Patience: ${this.patience}/${this.maxPatience}`);
+        this.patience = this.maxPatience; 
+        console.log(`Player Turn Start. Patience: ${this.patience}/${this.maxPatience}`);
 
-        this.drawCard();
+        this.drawCard(); 
 
-        this.resetTurnState();
+        this.resetTurnState(); 
+    }
+
+    async triggerEndOfTurnEffects() {
+        const opponentBoard = this.gameEngine.getOpponentState().board;
+        await applyEndOfTurnEffects(this.board, opponentBoard, this.gameEngine, this.uiManager);
     }
 
     resetTurnState() {
@@ -110,8 +123,14 @@ export class Player {
 
     healSanity(amount) {
         if (amount <= 0) return;
-        this.sanity = Math.min(this.sanity + amount, CONFIG.GAME.STARTING_SANITY);
+        this.sanity = Math.min(this.sanity + amount, CONFIG.GAME.STARTING_SANITY); 
         console.log(`Player healed ${amount} sanity. Sanity: ${this.sanity}`);
+    }
+
+    restorePatience(amount) {
+        if (amount <= 0) return;
+        this.patience = Math.min(this.patience + amount, this.maxPatience);
+        console.log(`Player restored ${amount} patience. Patience: ${this.patience}/${this.maxPatience}`);
     }
 
     addScore(amount) {
