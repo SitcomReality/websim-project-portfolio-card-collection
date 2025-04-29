@@ -52,13 +52,15 @@ export class GameplayController {
         if (drew) {
             this.uiManager.gameplayUpdater();
         } else {
-            this.uiManager.showToast("Cannot draw card (Hand full or deck empty).");
+            // UIManager should show toasts for specific reasons (hand full, fatigue)
+            // No generic toast needed here unless drawCard returns a specific error message
         }
     }
 
     handleEndTurnClick() {
         if (!this.gameEngine.isPlayerTurn() || this.gameEngine.isGameOver() || !this.gameEngine.hasGameStarted()) return;
-        this.updateGameControls(this.gameEngine.getGameState());
+        // Disable controls immediately for better UX before async turn processing
+        this.updateGameControls({ ...this.gameEngine.getGameState(), isPlayerTurn: false });
         this.gameEngine.endTurn();
     }
 
@@ -68,8 +70,8 @@ export class GameplayController {
         this.gameEngine.initializeNewGame();
         // Update UI to reflect reset state (empty boards etc.)
         this.uiManager.gameplayUpdater();
-        // Show the begin button again
-        this.updateGameControls(this.gameEngine.getGameState());
+        // Show the begin button again, hide in-game controls
+        this.updateGameControls(this.gameEngine.getGameState()); // This will handle button visibility
         this.uiManager.showToast("New Game Ready!");
         // Hide game over overlay if it's visible
         const overlay = document.getElementById('game-over-overlay');
@@ -87,7 +89,7 @@ export class GameplayController {
             this.uiManager.gameplayUpdater();
         } else {
             console.log(`Card ${cardId} could not be played (handled by engine/player).`);
-            // Optional: Could trigger cannot play animation here if engine doesn't
+            // UI feedback (shake, toast) is handled within Player.playCard or UIManager directly
         }
     }
 
@@ -95,28 +97,35 @@ export class GameplayController {
     updateGameControls(gameState) {
          if (!this.beginButton || !this.drawButton || !this.endTurnButton || !this.restartButton || !this.inGameControlsContainer || !this.playerHandElement || !this.playerBoardElement || !this.opponentBoardElement) return;
 
-        const gameHasStarted = gameState.gameHasStarted;
-        const isPlayerTurn = gameState.isPlayerTurn;
-        const isGameOver = gameState.gameOver;
+        const gameHasStarted = gameState.gameHasStarted; // True if game has begun (even if over)
+        const isPlayerTurn = gameState.isPlayerTurn;     // True if it's currently the player's turn to act
+        const isGameOver = gameState.gameOver;           // True if the game has ended
 
-        // Handle visibility of Begin vs. In-Game controls
-        if (gameHasStarted) {
-            this.beginButton.classList.add('hidden');
-            this.inGameControlsContainer.classList.remove('hidden');
-        } else {
+        // --- Visibility ---
+        // Show "Begin Game" ONLY if the game hasn't started yet.
+        // Otherwise, show the "Draw Card" and "End Turn" buttons.
+        if (!gameHasStarted) {
             this.beginButton.classList.remove('hidden');
             this.inGameControlsContainer.classList.add('hidden');
+        } else {
+            this.beginButton.classList.add('hidden');
+            this.inGameControlsContainer.classList.remove('hidden');
         }
 
-        // Handle enabled/disabled state of active controls
-        this.drawButton.disabled = !isPlayerTurn || isGameOver || !gameHasStarted;
-        this.endTurnButton.disabled = !isPlayerTurn || isGameOver || !gameHasStarted;
-        this.restartButton.disabled = false; // Always allow restarting
+        // --- Enabled/Disabled States ---
+        // "Draw Card" and "End Turn" are active only if the game has started, is NOT over, and IS the player's turn.
+        const allowPlayerActions = gameHasStarted && !isGameOver && isPlayerTurn;
+        this.drawButton.disabled = !allowPlayerActions;
+        this.endTurnButton.disabled = !allowPlayerActions;
 
-        // Disable interaction with hand if it's not player's turn or game hasn't started/is over
-        this.playerHandElement.classList.toggle('disabled', !isPlayerTurn || isGameOver || !gameHasStarted);
-        // Boards are usually non-interactive anyway, but good practice to reflect state
-        this.playerBoardElement.classList.toggle('disabled', !isPlayerTurn || isGameOver || !gameHasStarted);
-        this.opponentBoardElement.classList.toggle('disabled', true); // Opponent board always disabled
+        // "Restart Game" is always available.
+        this.restartButton.disabled = false;
+
+        // --- Interaction Areas ---
+        // Player can interact with their hand only when it's their turn and they can take actions.
+        this.playerHandElement.classList.toggle('disabled', !allowPlayerActions);
+        // Boards are generally non-interactive for clicking, but reflect state.
+        this.playerBoardElement.classList.toggle('disabled', !allowPlayerActions);
+        this.opponentBoardElement.classList.toggle('disabled', true); // Opponent board always visually disabled
     }
 }
