@@ -77,18 +77,15 @@
     border-radius: 8px;
     padding: var(--spacing-sm);
     display: flex;
-    align-items: center; 
-    justify-content: flex-start; 
-    gap: var(--spacing-xs); 
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--spacing-xs);
     border: 1px solid var(--accent-color);
     box-shadow: inset 0 0 10px rgba(98, 72, 161, 0.3);
-    overflow-x: auto; 
-    flex-wrap: nowrap; 
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    flex-direction: row;
     transition: background-color 0.3s ease;
-}
-
-.board .card {
-    margin: 0;
 }
 
 .hand {
