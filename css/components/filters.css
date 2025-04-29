@@ -1,0 +1,59 @@
+.filter-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-md);
+}
+
+.categories, .tags, .sort {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-xs);
+}
+
+.filter-btn {
+    padding: var(--spacing-xs) var(--spacing-sm);
+    background-color: var(--light-color);
+    color: var(--dark-color);
+    border: none;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    transition: all 0.2s ease;
+}
+
+.filter-btn:hover {
+    background-color: #bdc3c7;
+}
+
+.filter-btn.active {
+    background-color: var(--primary-color);
+    color: white;
+}
+
+.category-btn {
+    background-color: var(--light-color);
+}
+
+.category-btn[data-category="Tools"].active {
+    background-color: var(--tools-color);
+}
+
+.category-btn[data-category="Games"].active {
+    background-color: var(--games-color);
+}
+
+.category-btn[data-category="Informational"].active {
+    background-color: var(--informational-color);
+}
+
+.category-btn[data-category="Motley"].active {
+    background-color: var(--motley-color);
+}
+
+#sort-select {
+    padding: var(--spacing-xs) var(--spacing-sm);
+    border: 1px solid var(--light-color);
+    border-radius: 4px;
+    font-size: 0.9rem;
+}
+

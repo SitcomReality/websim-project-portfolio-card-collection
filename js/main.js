@@ -1,0 +1,81 @@
+import { CONFIG } from './config/constants.js';
+import { CardCollection } from './components/Collection.js';
+import { Search } from './components/Search.js';
+import { Filter } from './components/Filter.js';
+import { Gameplay } from './components/Gameplay.js';
+import { fetchUserProjects } from './utils/profileData.js';
+import { InterfaceManager } from './components/InterfaceManager.js';
+
+// Initialize the application
+async function initApp() {
+    try {
+        // Get projects data - first from the API, then add our sample projects
+        const apiProjects = await fetchUserProjects();
+        const allProjects = [...apiProjects, ...CONFIG.SAMPLE_PROJECTS];
+        
+        // Initialize interface components
+        const collection = new CardCollection('cards-grid', allProjects);
+        const search = new Search('search-input', collection);
+        const filter = new Filter(collection);
+        const gameplay = new Gameplay(allProjects);
+        const interfaceManager = new InterfaceManager('toggle-gameplay');
+        
+        // Render the initial state
+        collection.render();
+        
+        // Event listeners
+        document.getElementById('toggle-gameplay').addEventListener('click', () => {
+            interfaceManager.toggleInterface();
+        });
+        
+        // Initialize filter buttons
+        const categoryButtons = document.querySelectorAll('.category-btn');
+        const tagButtons = document.querySelectorAll('.tag-btn');
+        
+        categoryButtons.forEach(button => {
+            button.addEventListener('click', (e) => {
+                categoryButtons.forEach(btn => btn.classList.remove('active'));
+                e.target.classList.add('active');
+                
+                const category = e.target.dataset.category;
+                filter.filterByCategory(category === 'all' ? null : category);
+            });
+        });
+        
+        tagButtons.forEach(button => {
+            button.addEventListener('click', (e) => {
+                e.target.classList.toggle('active');
+                
+                const activeTags = Array.from(document.querySelectorAll('.tag-btn.active'))
+                    .map(btn => btn.dataset.tag);
+                
+                filter.filterByTags(activeTags.length === 0 ? null : activeTags);
+            });
+        });
+        
+        // Initialize sort dropdown
+        document.getElementById('sort-select').addEventListener('change', (e) => {
+            filter.sortBy(e.target.value);
+        });
+        
+        // Game control event listeners
+        document.getElementById('draw-card').addEventListener('click', () => {
+            gameplay.drawCard();
+        });
+        
+        document.getElementById('end-turn').addEventListener('click', () => {
+            gameplay.endTurn();
+        });
+        
+        document.getElementById('restart-game').addEventListener('click', () => {
+            gameplay.restartGame();
+        });
+        
+    } catch (error) {
+        console.error('Error initializing app:', error);
+    }
+}
+
+// Start the application when DOM is fully loaded
+document.addEventListener('DOMContentLoaded', initApp);
+

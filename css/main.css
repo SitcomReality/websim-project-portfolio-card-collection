@@ -1,0 +1,111 @@
+@import 'components/card.css';
+@import 'components/collection.css';
+@import 'components/gameplay.css';
+@import 'components/search.css';
+@import 'components/filters.css';
+@import 'themes/categories.css';
+
+:root {
+    /* Color palette */
+    --primary-color: #3498db;
+    --secondary-color: #2ecc71;
+    --accent-color: #e74c3c;
+    --dark-color: #2c3e50;
+    --light-color: #ecf0f1;
+    --bg-color: #f9f9f9;
+    
+    /* Category colors */
+    --tools-color: #3498db;
+    --games-color: #e74c3c;
+    --informational-color: #2ecc71;
+    --motley-color: #9b59b6;
+    
+    /* Tag colors */
+    --wip-color: #f39c12;
+    --complete-color: #27ae60;
+    --test-color: #95a5a6;
+    --popular-color: #e67e22;
+    --abandonware-color: #7f8c8d;
+    
+    /* Spacing */
+    --spacing-xs: 4px;
+    --spacing-sm: 8px;
+    --spacing-md: 16px;
+    --spacing-lg: 24px;
+    --spacing-xl: 32px;
+    
+    /* Card dimensions */
+    --card-width: 240px;
+    --card-height: 340px;
+    --card-border-radius: 8px;
+    
+    /* Gameplay dimensions */
+    --board-height: 220px;
+    --hand-height: 160px;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: var(--bg-color);
+    color: var(--dark-color);
+    line-height: 1.6;
+    padding: var(--spacing-md);
+}
+
+#app {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+header {
+    margin-bottom: var(--spacing-lg);
+}
+
+h1, h2, h3 {
+    color: var(--dark-color);
+}
+
+h1 {
+    font-size: 2.5rem;
+    margin-bottom: var(--spacing-md);
+}
+
+h2 {
+    font-size: 1.8rem;
+    margin-bottom: var(--spacing-md);
+}
+
+button {
+    cursor: pointer;
+    padding: var(--spacing-sm) var(--spacing-md);
+    border: none;
+    border-radius: 4px;
+    background-color: var(--primary-color);
+    color: white;
+    transition: background-color 0.3s ease;
+}
+
+button:hover {
+    background-color: #2980b9;
+}
+
+.expanded {
+    flex: 3;
+}
+
+.minimized {
+    flex: 1;
+}
+
+.interface-toggle {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: var(--spacing-md);
+}
+

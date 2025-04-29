@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Portfolio Card Collection</title>
+    <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+    <div id="app">
+        <header>
+            <h1>Project Portfolio</h1>
+            <div class="search-filter-container">
+                <div class="search-bar">
+                    <input type="text" id="search-input" placeholder="Search projects...">
+                </div>
+                <div class="filter-controls">
+                    <div class="categories">
+                        <span>Categories:</span>
+                        <button class="filter-btn category-btn active" data-category="all">All</button>
+                        <button class="filter-btn category-btn" data-category="Tools">Tools</button>
+                        <button class="filter-btn category-btn" data-category="Games">Games</button>
+                        <button class="filter-btn category-btn" data-category="Informational">Informational</button>
+                        <button class="filter-btn category-btn" data-category="Motley">Motley</button>
+                    </div>
+                    <div class="tags">
+                        <span>Tags:</span>
+                        <button class="filter-btn tag-btn" data-tag="WIP">WIP</button>
+                        <button class="filter-btn tag-btn" data-tag="Complete">Complete</button>
+                        <button class="filter-btn tag-btn" data-tag="Test">Test</button>
+                        <button class="filter-btn tag-btn" data-tag="Popular">Popular</button>
+                        <button class="filter-btn tag-btn" data-tag="Abandonware">Abandonware</button>
+                    </div>
+                    <div class="sort">
+                        <span>Sort:</span>
+                        <select id="sort-select">
+                            <option value="popular">Popularity</option>
+                            <option value="recent">Most Recent</option>
+                            <option value="alphabetical">Alphabetical</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main>
+            <div class="interface-toggle">
+                <button id="toggle-gameplay">Toggle Gameplay</button>
+            </div>
+            
+            <div class="portfolio-container">
+                <div id="collection-view" class="expanded">
+                    <h2>Card Collection</h2>
+                    <div id="cards-grid" class="cards-grid"></div>
+                </div>
+                
+                <div id="gameplay-view" class="minimized">
+                    <h2>Portfolio Battleground</h2>
+                    <div class="gameplay-stats">
+                        <div class="stat sanity">
+                            <span class="stat-label">Sanity:</span>
+                            <span class="stat-value" id="sanity-value">30</span>
+                        </div>
+                        <div class="stat patience">
+                            <span class="stat-label">Patience:</span>
+                            <span class="stat-value" id="patience-value">5</span>/<span id="patience-max">5</span>
+                        </div>
+                    </div>
+                    <div class="battlefield">
+                        <div class="opponent-side">
+                            <!-- Opponent cards will go here -->
+                        </div>
+                        <div class="player-side">
+                            <div id="player-board" class="board"></div>
+                            <div id="player-hand" class="hand"></div>
+                        </div>
+                    </div>
+                    <div class="game-controls">
+                        <button id="draw-card">Draw Card</button>
+                        <button id="end-turn">End Turn</button>
+                        <button id="restart-game">New Game</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Card Template -->
+    <template id="card-template">
+        <div class="card" data-category="" data-tags="">
+            <div class="card-inner">
+                <div class="card-front">
+                    <div class="card-header">
+                        <h3 class="card-title"></h3>
+                        <div class="card-tags"></div>
+                    </div>
+                    <div class="card-thumbnail">
+                        <!-- Thumbnail image will be set in JS -->
+                    </div>
+                    <div class="card-description"></div>
+                    <div class="card-footer">
+                        <span class="card-category"></span>
+                        <button class="view-project">View Project</button>
+                    </div>
+                </div>
+                <div class="card-back">
+                    <!-- Game card stats -->
+                    <div class="card-cost"></div>
+                    <div class="card-power"></div>
+                    <div class="card-health"></div>
+                    <div class="card-ability"></div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <script type="module" src="js/main.js"></script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
+

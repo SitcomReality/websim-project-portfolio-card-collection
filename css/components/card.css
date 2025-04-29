@@ -1,0 +1,269 @@
+.card {
+    position: relative;
+    width: var(--card-width);
+    height: var(--card-height);
+    perspective: 1000px;
+    margin: var(--spacing-md);
+    transition: transform 0.3s ease;
+}
+
+.card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+}
+
+.card-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.6s;
+    transform-style: preserve-3d;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.card.flipped .card-inner {
+    transform: rotateY(180deg);
+}
+
+.card-front, .card-back {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    backface-visibility: hidden;
+    border-radius: var(--card-border-radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.card-front {
+    background-color: white;
+    padding: var(--spacing-md);
+    box-sizing: border-box;
+    
+    /* Using the card background image with corner slices */
+    background-image: 
+        /* Top-left corner */
+        url('/cardbg.png'), 
+        /* Top-right corner */
+        url('/cardbg.png'),
+        /* Bottom-right corner */
+        url('/cardbg.png'),
+        /* Bottom-left corner */
+        url('/cardbg.png'),
+        /* Top border */
+        url('/cardbg.png'),
+        /* Right border */
+        url('/cardbg.png'),
+        /* Bottom border */
+        url('/cardbg.png'),
+        /* Left border */
+        url('/cardbg.png'),
+        /* Center fill */
+        url('/cardbg.png');
+    
+    background-position:
+        /* Top-left corner */
+        0 0,
+        /* Top-right corner */
+        right 0 top 0,
+        /* Bottom-right corner */
+        right 0 bottom 0,
+        /* Bottom-left corner */
+        0 bottom,
+        /* Top border */
+        32px 0,
+        /* Right border */
+        right 0 top 32px,
+        /* Bottom border */
+        32px bottom,
+        /* Left border */
+        0 32px,
+        /* Center fill */
+        32px 32px;
+    
+    background-size:
+        /* Top-left corner */
+        32px 32px,
+        /* Top-right corner */
+        32px 32px,
+        /* Bottom-right corner */
+        32px 32px,
+        /* Bottom-left corner */
+        32px 32px,
+        /* Top border */
+        calc(100% - 64px) 32px,
+        /* Right border */
+        32px calc(100% - 64px),
+        /* Bottom border */
+        calc(100% - 64px) 32px,
+        /* Left border */
+        32px calc(100% - 64px),
+        /* Center fill */
+        calc(100% - 64px) calc(100% - 64px);
+    
+    background-repeat: no-repeat;
+}
+
+.card-back {
+    transform: rotateY(180deg);
+    background-color: var(--dark-color);
+    color: white;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: var(--spacing-md);
+}
+
+.card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: var(--spacing-sm);
+}
+
+.card-title {
+    font-size: 1.2rem;
+    font-weight: bold;
+    color: var(--dark-color);
+    max-width: 70%;
+}
+
+.card-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-xs);
+}
+
+.card-tag {
+    font-size: 0.7rem;
+    padding: 2px 5px;
+    border-radius: 3px;
+    white-space: nowrap;
+    text-transform: uppercase;
+}
+
+.card-thumbnail {
+    height: 120px;
+    background-color: var(--light-color);
+    margin-bottom: var(--spacing-sm);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.card-thumbnail img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.card-description {
+    font-size: 0.9rem;
+    flex-grow: 1;
+    overflow-y: auto;
+    margin-bottom: var(--spacing-sm);
+}
+
+.card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.card-category {
+    display: inline-block;
+    padding: var(--spacing-xs) var(--spacing-sm);
+    border-radius: 3px;
+    font-size: 0.8rem;
+    font-weight: bold;
+    color: white;
+}
+
+.view-project {
+    font-size: 0.8rem;
+    padding: var(--spacing-xs) var(--spacing-sm);
+}
+
+/* Game card stats */
+.card-cost, .card-power, .card-health {
+    position: absolute;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    background-color: white;
+    color: var(--dark-color);
+}
+
+.card-cost {
+    top: 10px;
+    right: 10px;
+    background-color: #3498db;
+}
+
+.card-power {
+    bottom: 10px;
+    left: 10px;
+    background-color: #e74c3c;
+}
+
+.card-health {
+    bottom: 10px;
+    right: 10px;
+    background-color: #2ecc71;
+}
+
+.card-ability {
+    text-align: center;
+    padding: var(--spacing-sm);
+    font-size: 0.9rem;
+    background-color: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+}
+
+/* Tag-specific styles */
+.tag-WIP {
+    background-color: var(--wip-color);
+    color: white;
+}
+
+.tag-Complete {
+    background-color: var(--complete-color);
+    color: white;
+}
+
+.tag-Test {
+    background-color: var(--test-color);
+    color: white;
+}
+
+.tag-Popular {
+    background-color: var(--popular-color);
+    color: white;
+}
+
+.tag-Abandonware {
+    background-color: var(--abandonware-color);
+    color: white;
+}
+
+/* Category-specific styles */
+.category-Tools {
+    background-color: var(--tools-color);
+}
+
+.category-Games {
+    background-color: var(--games-color);
+}
+
+.category-Informational {
+    background-color: var(--informational-color);
+}
+
+.category-Motley {
+    background-color: var(--motley-color);
+}
+

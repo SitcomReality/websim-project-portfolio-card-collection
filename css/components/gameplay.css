@@ -1,0 +1,86 @@
+.gameplay-stats {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: var(--spacing-md);
+    background-color: var(--dark-color);
+    color: white;
+    padding: var(--spacing-sm);
+    border-radius: 4px;
+}
+
+.stat {
+    display: flex;
+    gap: var(--spacing-xs);
+    align-items: center;
+}
+
+.sanity .stat-value {
+    color: #e74c3c;
+    font-weight: bold;
+}
+
+.patience .stat-value {
+    color: #3498db;
+    font-weight: bold;
+}
+
+.battlefield {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+    margin-bottom: var(--spacing-md);
+}
+
+.opponent-side, .player-side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+}
+
+.board {
+    height: var(--board-height);
+    background-color: rgba(0, 0, 0, 0.05);
+    border-radius: 8px;
+    padding: var(--spacing-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hand {
+    height: var(--hand-height);
+    background-color: rgba(0, 0, 0, 0.1);
+    border-radius: 8px;
+    padding: var(--spacing-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow-x: auto;
+}
+
+.game-controls {
+    display: flex;
+    justify-content: space-between;
+}
+
+/* Game card sizing - smaller than collection cards */
+.gameplay-card {
+    width: calc(var(--card-width) * 0.7);
+    height: calc(var(--card-height) * 0.7);
+    transform-origin: center bottom;
+    transition: transform 0.2s ease;
+}
+
+.gameplay-card:hover {
+    transform: translateY(-10px);
+    z-index: 10;
+}
+
+.hand .gameplay-card {
+    margin-right: -40px; /* Overlapping cards */
+}
+
+.hand .gameplay-card:last-child {
+    margin-right: 0;
+}
+
