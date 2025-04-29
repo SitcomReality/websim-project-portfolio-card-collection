@@ -28,27 +28,58 @@
     --popular-color: #e67e22;
     --abandonware-color: #7f8c8d;
     
-    /* Spacing - reduced for tighter card layout */
-    --spacing-xs: 3px;
-    --spacing-sm: 6px;
-    --spacing-md: 12px;
-    --spacing-lg: 20px;
-    --spacing-xl: 28px;
+    /* Spacing */
+    --spacing-base-unit: 6px; /* Base unit for scaling */
+    --spacing-xs: calc(var(--spacing-base-unit) * 0.5); /* 3px */
+    --spacing-sm: var(--spacing-base-unit); /* 6px */
+    --spacing-md: calc(var(--spacing-base-unit) * 2); /* 12px */
+    --spacing-lg: calc(var(--spacing-base-unit) * 3.33); /* ~20px */
+    --spacing-xl: calc(var(--spacing-base-unit) * 4.66); /* ~28px */
     
-    /* Card dimensions */
-    --card-width: 240px;
-    --card-height: 340px;
-    --card-border-radius: 8px;
+    /* Base Font Size */
+    --font-size-base: 16px;
+
+    /* Card dimensions & styles - Default Size */
+    --card-scale-factor: 1;
+    --card-width: calc(240px * var(--card-scale-factor));
+    --card-height: calc(340px * var(--card-scale-factor));
+    --card-border-radius: calc(8px * var(--card-scale-factor));
+    --card-padding: var(--spacing-sm);
+    --card-border-image-width: calc(32px * var(--card-scale-factor));
+    --card-border-width: calc(16px * var(--card-scale-factor));
+    --card-font-size-base: calc(1rem * var(--card-scale-factor)); /* Base font size within card */
+    --card-font-size-title: calc(1rem * var(--card-scale-factor));
+    --card-font-size-tag: calc(0.7rem * var(--card-scale-factor));
+    --card-font-size-desc: calc(0.9rem * var(--card-scale-factor));
+    --card-font-size-category: calc(0.8rem * var(--card-scale-factor));
+    --card-font-size-button: calc(0.8rem * var(--card-scale-factor));
+    --card-font-size-ability: calc(0.9rem * var(--card-scale-factor));
+    --card-header-height: calc(60px * var(--card-scale-factor));
+    --card-thumbnail-height: calc(120px * var(--card-scale-factor));
+    --card-description-height: calc(80px * var(--card-scale-factor));
+    --card-footer-height: calc(30px * var(--card-scale-factor));
+    --card-tag-height: calc(18px * var(--card-scale-factor));
+    --card-tag-padding-v: calc(2px * var(--card-scale-factor));
+    --card-tag-padding-h: calc(5px * var(--card-scale-factor));
+    --card-category-height: calc(20px * var(--card-scale-factor));
+    --card-button-height: calc(24px * var(--card-scale-factor));
+    --card-stat-size: calc(30px * var(--card-scale-factor));
+    --card-stat-offset: calc(10px * var(--card-scale-factor));
+    --card-ability-height: calc(100px * var(--card-scale-factor));
     
     /* Gameplay dimensions */
-    --board-height: 220px;
-    --hand-height: 160px;
+    --board-height: calc(var(--card-height) * 1.1); /* Adjust board height relative to card */
+    --hand-height: calc(var(--card-height) * 0.8); /* Adjust hand height relative to card */
 }
 
 * {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
+}
+
+html {
+    font-size: var(--font-size-base); /* Set base font size for rem units */
 }
 
 body {
@@ -183,4 +214,9 @@ section {
     height: 3px;
     background: linear-gradient(to right, transparent, var(--primary-color), transparent);
     margin: var(--spacing-md) 0;
+}
+
+/* Small Card Definition */
+.card-small {
+    --card-scale-factor: 0.7; /* Define scale factor for small cards */
 }

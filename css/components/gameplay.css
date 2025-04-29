@@ -41,19 +41,21 @@
 }
 
 .board {
-    height: var(--board-height);
+    min-height: calc(var(--card-height) + 2 * var(--spacing-sm));
     background-color: rgba(34, 31, 84, 0.4);
     border-radius: 8px;
     padding: var(--spacing-sm);
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: var(--spacing-sm);
     border: 1px solid var(--accent-color);
     box-shadow: inset 0 0 10px rgba(98, 72, 161, 0.3);
+    overflow-x: auto;
 }
 
 .hand {
-    height: var(--hand-height);
+    min-height: calc(var(--card-height) + 2 * var(--spacing-sm));
     background-color: rgba(23, 21, 52, 0.6);
     border-radius: 8px;
     padding: var(--spacing-sm);
@@ -82,33 +84,7 @@
     box-shadow: 0 0 10px rgba(142, 121, 211, 0.7);
 }
 
-/* Game card sizing - smaller than collection cards */
-.gameplay-card {
-    width: calc(var(--card-width) * 0.7);
-    height: calc(var(--card-height) * 0.7);
-    transform-origin: center bottom;
-    transition: transform 0.2s ease;
-}
-
-.gameplay-card:hover {
-    transform: translateY(-10px);
-    z-index: 10;
-}
-
-.hand .gameplay-card {
-    margin-right: -40px; /* Overlapping cards */
-}
-
-.hand .gameplay-card:last-child {
-    margin-right: 0;
-}
-
-.cannot-play {
-    animation: shake 0.5s ease-in-out;
-}
-
-@keyframes shake {
-    0%, 100% { transform: translateX(0); }
-    20%, 60% { transform: translateX(-5px); }
-    40%, 80% { transform: translateX(5px); }
-}
+/* Hover effect specific to gameplay cards */
+/* Note: This part was not fully specified in the plan, 
+         so it's left as is for now. 
+.board .card- 
