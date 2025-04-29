@@ -220,3 +220,123 @@ This document outlines the incremental steps to implement the defined mechanics 
     *   Animations and timing.
 2.  **Balance:** Adjust base stats, costs, ability effects, starting Sanity, and Patience gain as needed for a reasonable difficulty curve and engaging gameplay.
 3.  **Improve UI/UX:** Add visual cues for stealth, shield, low sanity, etc. Ensure animations are clear and don't take too long.
+
+
+
+
+
+# Battleground Mechanics: Incremental Update Plan
+This document describes a step-by-step process to evolve the existing battleground (gameplay) system. Each step focuses on adding one small, testable piece of functionality and splitting it into the smallest logical modules/files.
+
+---
+
+## 1. Create a battleground-specific configuration
+1. Create `js/config/battlegroundConfig.js`  
+   - Export an object that defines:
+     - `DEFAULT_COST = 2`
+     - `COST_PER_TAG = 1`
+     - `BASE_STATS = { Games: {atk:1, hp:1}, Tools:{atk:2, hp:1}, Motley:{atk:1, hp:2}, Informational:{atk:2, hp:2} }`
+     - A list of recognized tags and their effect hooks (names only).
+
+2. Import this in your main engine modules once it's ready.
+
+---
+
+## 2. Extract cost‐calculation into its own module
+1. Create `js/game/mechanics/costCalculator.js`  
+   - Export `function computeCost(tags: string[]): number`:
+js
+2. Update `GameCard` constructor (in `js/game/GameCard.js` or a new subclass) to call `computeCost(project.tags)` instead of using a hard-coded cost.
+
+---
+
+## 3. Define tag‐effect hooks
+1. Create `js/game/mechanics/tagEffects.js`  
+   - Export named handlers for each tag, e.g. `onPlay_WIP(engine, card)`, `onDeath_Test(engine, card)`, etc.
+   - Each handler implements only that single effect.
+2. Export a map/object:
+js
+---
+
+## 4. Wire tag effects into the play/death lifecycle
+1. Refactor your game engine to emit lifecycle events:
+   - `engine.emit('cardPlayed', card)`
+   - `engine.emit('cardDied', card, killer)`
+2. Install or create a minimal EventEmitter in `js/game/utils/EventBus.js`.
+3. In your central engine file (`js/game/engine.js`):
+   - After placing a card on board, fire `'cardPlayed'`.
+   - After a card’s health drops to 0, fire `'cardDied'`.
+4. In a new bootstrap module `js/game/BattlegroundSetup.js`:
+   - Import `TAG_HANDLERS` and subscribe to your bus:
+js
+---
+
+## 5. Add base stats to each card on creation
+1. Create or update module `js/game/mechanics/baseStats.js`:
+js
+2. In `GameCard` constructor (or a factory in `js/game/GameCardFactory.js`), call `applyBaseStats(this)` before any tag buffs.
+
+---
+
+## 6. Update your UI templates and CSS
+1. **Template**: Modify `index.html`’s `<template id="card-template">`:
+   - Move `.card-cost` into card-front bottom-center (between category + button).
+2. **CSS**:
+   - Create `css/components/card-cost.css`:
+css
+3. Import it in `css/main.css`.
+
+---
+
+## 7. Factor opponent AI into its own module
+1. Create directory `js/game/ai/` with `OpponentAI.js`.  
+   - Export a class `OpponentAI` with method `takeTurn(engine)`.  
+   - For now: sort hand by cost ascending, play as many cards as budget allows.
+2. Inject `OpponentAI` into `GameEngine` or into a new orchestrator.
+
+---
+
+## 8. Extract combat resolution into a combat phase module
+1. Create `js/game/combat/CombatPhase.js`:
+   - Export `async function runCombatPhase(engine, uiCallbacks)`:
+     1. Decide first attacker.
+     2. Loop turns: pick random attacker and defender, apply damage, await UI animation callback.
+     3. Once one side empty, handle direct hits and score/sanity adjustments.
+2. Factor helper functions:
+   - `chooseFirstAttacker(boards)`
+   - `resolveSingleAttack(attacker, defender)`
+   - `finalDirectAttack(remainingCards, targetPlayer)`
+
+---
+
+## 9. Build a game-loop orchestration module
+1. Create `js/game/GameLoop.js`:
+   - Export `async function playRound(engine, opponentAI, ui)`:
+     1. `await opponentAI.takeTurn(engine)`
+     2. `await ui.waitForPlayerEndTurn()`
+     3. `await runCombatPhase(engine, ui)`
+     4. Check engine.sanity → end or loop
+2. Caller (`js/components/Gameplay.js`) calls into `playRound()` instead of directly into engine methods.
+
+---
+
+## 10. Hook up UI animations and callbacks
+1. In `js/components/Gameplay.js`:
+   - Provide UI hooks: `ui.animatePlay(cardEl)`, `ui.animateAttack(attEl, defEl)`, `ui.animateDeath(cardEl)`, `ui.animateDirectHit(...)`.
+2. Pass these hooks into `playRound(..., ui)`.
+3. Create CSS keyframes in `css/animations/combat.css` and import them.
+
+---
+
+## 11. Update turn management & resources
+1. In `battlegroundConfig.js`: add `STARTING_PATIENCE = 3`, `PATIENCE_PER_TURN = 1`, `MAX_PATIENCE = 10`.
+2. Adjust engine’s `startGame()` to use these.
+3. In UI, update patience display with start/mid/end values.
+
+---
+
+## 12. Incorporate score tracking and high-score submission
+1. Extend engine state with `score = 0`.
+2. In `CombatPhase`, whenever opponent is directly attacked, `engine.score += damage`.
+3. At game over, emit `'gameOver'` event with score.  
+4. In `js/components/Gameplay.js`, listen for `'gameOver'` and call a new `HighScore.submit(score)` (stub in `js/utils/highScore.js`).
