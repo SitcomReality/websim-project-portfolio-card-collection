@@ -42,7 +42,7 @@
     padding: var(--card-padding);
     box-sizing: border-box;
     border-style: solid;
-    border-width: var(--card-border-width);
+    border-width: var(--card-stat-offset);
     border-image-slice: 32 fill;
     border-image-width: var(--card-border-image-width);
     border-image-outset: 0;
@@ -323,15 +323,13 @@
 }
 
 .card-small .card-thumbnail {
-    height: calc(var(--card-thumbnail-height) * 0.7);
-    min-height: calc(var(--card-thumbnail-height) * 0.7);
-    max-height: calc(var(--card-thumbnail-height) * 0.7);
+    height: calc(var(--card-thumbnail-height) * 0.35);
+    min-height: calc(var(--card-thumbnail-height) * 0.35);
+    max-height: calc(var(--card-thumbnail-height) * 0.35);
 }
 
 .card-small .card-title {
     font-size: calc(var(--card-font-size-title) * 0.8);
-    height: calc(var(--card-font-size-title) * 2.2 * 0.8);
-    line-height: calc(var(--card-font-size-title) * 1.1 * 0.8);
 }
 
 .card-small .card-description {
@@ -390,6 +388,11 @@
     left: 50%;
     transform: translateX(-50%);
     bottom: calc(var(--card-footer-height) * 0.35 - var(--card-stat-size) * 0.35);
+}
+
+.card-small .card-front {
+    border-image-width: 20px;
+    border-width: 4px;
 }
 
 .hand .card-small {
