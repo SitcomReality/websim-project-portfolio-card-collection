@@ -1,6 +1,7 @@
 import { CONFIG } from '../config/constants.js';
 import { GameCard } from './GameCard.js';
-import { applyOnPlayEffects, applyAuraEffects } from './mechanics/abilities.js';
+// Import ability handlers
+import { applyOnPlayEffects, applyAuraEffects, applyOnDeathEffects } from './mechanics/abilities.js'; 
 // import { CombatResolver } from './mechanics/combat.js'; // Will be used later
 // import { OpponentAI } from './opponentAI.js'; // Will be used later
 
@@ -81,6 +82,7 @@ export class GameEngine {
         // Fill the deck, repeating projects if necessary
         while (this.deck.length < deckSize) {
             const project = availableProjects[this.deck.length % availableProjects.length];
+            // Create a *new* GameCard instance for each card in the deck
             this.deck.push(new GameCard(project));
         }
         console.log(`Player deck created with ${this.deck.length} cards.`);
@@ -99,6 +101,7 @@ export class GameEngine {
 
         while (this.opponentDeck.length < deckSize) {
             const project = availableProjects[this.opponentDeck.length % availableProjects.length];
+             // Create a *new* GameCard instance for each card in the deck
             this.opponentDeck.push(new GameCard(project));
         }
          console.log(`Opponent deck created with ${this.opponentDeck.length} cards.`);
@@ -160,7 +163,7 @@ export class GameEngine {
         const drawnCard = this.drawCard(this.hand, this.deck, this.discardPile);
         if (drawnCard) {
              console.log(`Player drew: ${drawnCard.project.title}`);
-             // UI Update needed
+             // UI Update needed via Gameplay.js
              return true;
         }
         return false;
@@ -178,15 +181,16 @@ export class GameEngine {
 
         const cardToPlay = this.hand[cardIndex];
 
+        // Use the GameCard's own check
         if (!cardToPlay.canBePlayed(this.patience)) {
             console.log(`Cannot play ${cardToPlay.project.title}, costs ${cardToPlay.cost}, have ${this.patience} Patience.`);
-            // TODO: UI feedback (shake card?)
+            // TODO: UI feedback (shake card?) in Gameplay.js
             return false;
         }
 
         if (this.board.length >= CONFIG.GAME.MAX_BOARD_CARDS) {
              console.log("Board is full, cannot play more cards.");
-             // TODO: UI feedback
+             // TODO: UI feedback in Gameplay.js
              return false;
         }
 
@@ -200,17 +204,18 @@ export class GameEngine {
 
         // Place card on board
         this.board.push(playedCard);
-        playedCard.resetTurn(); // Reset turn status, but canAttack should remain false for this turn
+        // Cards generally cannot attack the turn they are played.
+        playedCard.canAttack = false;
 
         // Apply on-play effects AFTER placing on board
-        applyOnPlayEffects(playedCard, this.board, this); // Pass current board state
+        applyOnPlayEffects(playedCard, this.board, this);
 
-        // Recalculate auras for the entire board
+        // Recalculate auras for the entire board after effects resolve
         applyAuraEffects(this.board);
         // If opponent auras exist, they might need updating too
         // applyAuraEffects(this.opponentBoard);
 
-        // UI Update needed for hand, board, patience
+        // UI Update needed for hand, board, patience (handled by Gameplay.js calling updateUI)
         return true;
     }
 
@@ -220,7 +225,7 @@ export class GameEngine {
         console.log("--- Player Ends Turn ---");
         this.isPlayerTurn = false;
 
-        // Player turn end cleanup (if any needed)
+        // Player turn end cleanup (if any needed, e.g., "at end of turn" effects)
 
         // Start Opponent's Turn
         this.startOpponentTurn();
@@ -246,6 +251,26 @@ export class GameEngine {
         // 4. Opponent AI plays cards (Placeholder for now)
         console.log("Opponent AI thinking...");
         // await this.opponentAI.executeTurn(); // Use await when AI is implemented
+        // --- Placeholder AI Action ---
+        // Simple logic: Play the first playable card if possible
+        const playableCardIndex = this.opponentHand.findIndex(card =>
+            card.canBePlayed(this.opponentPatience) && this.opponentBoard.length < CONFIG.GAME.MAX_BOARD_CARDS
+        );
+        if (playableCardIndex !== -1) {
+            const cardToPlay = this.opponentHand[playableCardIndex];
+            const playedCard = this.opponentHand.splice(playableCardIndex, 1)[0];
+            this.opponentPatience -= playedCard.cost;
+            this.opponentBoard.push(playedCard);
+            playedCard.canAttack = false; // Can't attack same turn
+            console.log(`Opponent played ${playedCard.project.title}`);
+            applyOnPlayEffects(playedCard, this.opponentBoard, this);
+            applyAuraEffects(this.opponentBoard);
+            // TODO: Update opponent UI
+        } else {
+            console.log("Opponent has no playable cards or board is full.");
+        }
+         // --- End Placeholder AI Action ---
+
 
         // 5. Opponent turn ends -> Combat Phase
         this.startCombatPhase();
@@ -257,8 +282,53 @@ export class GameEngine {
         console.log("--- Combat Phase Start ---");
         // Placeholder: Log combat would happen, then start player turn
         console.log("Combat simulation needed here...");
-
+        // TODO: Implement CombatResolver and call it:
         // await this.combatResolver.resolveCombat(); // Use await when implemented
+
+        // --- Placeholder Combat Resolution ---
+        // Simulate simple attack if both boards have cards
+        if (this.board.length > 0 && this.opponentBoard.length > 0) {
+             const playerAttacker = this.board[0]; // Simplistic: first card attacks
+             const opponentDefender = this.opponentBoard[0]; // Simplistic: first card defends
+             if (playerAttacker.canAttack && !opponentDefender.isStealthed) {
+                 console.log(`SIMULATED: ${playerAttacker.project.title} attacks ${opponentDefender.project.title}`);
+                 const damageToDefender = playerAttacker.power;
+                 const damageToAttacker = opponentDefender.power; // Retaliation
+                 opponentDefender.takeDamage(damageToDefender);
+                 playerAttacker.takeDamage(damageToAttacker);
+                 playerAttacker.attack(); // Mark as attacked
+
+                 // Check for death (very basic cleanup)
+                 if (opponentDefender.isDestroyed()) {
+                     console.log(`SIMULATED: ${opponentDefender.project.title} destroyed`);
+                     applyOnDeathEffects(opponentDefender, this.board, this); // Trigger death effect vs player board
+                     this.opponentBoard.shift(); // Remove from board
+                     applyAuraEffects(this.opponentBoard); // Update remaining opponent auras
+                 }
+                 if (playerAttacker.isDestroyed()) {
+                     console.log(`SIMULATED: ${playerAttacker.project.title} destroyed`);
+                     applyOnDeathEffects(playerAttacker, this.opponentBoard, this); // Trigger death effect vs opponent board
+                     this.board.shift(); // Remove from board
+                     applyAuraEffects(this.board); // Update remaining player auras
+                 }
+             }
+        }
+        // Simulate direct attacks if one side is empty (basic)
+        if (this.board.length > 0 && this.opponentBoard.length === 0) {
+            let directDamage = this.board.reduce((sum, card) => sum + card.power, 0);
+            if (directDamage > 0) {
+                 console.log(`SIMULATED: Player direct attack for ${directDamage} score.`);
+                 this.addScore(directDamage);
+            }
+        } else if (this.opponentBoard.length > 0 && this.board.length === 0) {
+             let directDamage = this.opponentBoard.reduce((sum, card) => sum + card.power, 0);
+             if (directDamage > 0) {
+                 console.log(`SIMULATED: Opponent direct attack for ${directDamage} sanity damage.`);
+                 this.takeDamage(directDamage);
+             }
+        }
+        // --- End Placeholder Combat Resolution ---
+
 
         // After combat simulation:
         this.endCombatPhase();
@@ -283,7 +353,7 @@ export class GameEngine {
         if (this.gameOver) return;
         this.turn++;
         console.log(`--- Player Turn ${this.turn} Start ---`);
-        this.isPlayerTurn = true;
+
 
         // 1. Gain patience
         this.maxPatience = Math.min(this.maxPatience + CONFIG.GAME.PATIENCE_PER_TURN, CONFIG.GAME.MAX_PATIENCE);
