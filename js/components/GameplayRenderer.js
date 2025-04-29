@@ -28,22 +28,24 @@ export class GameplayRenderer {
              boardCards = []; // Attempt to recover
          }
 
-        const currentCardIdsOnBoard = new Set(boardCards.map(c => c.id));
+        // --- Use instanceId ---
+        const currentCardInstanceIdsOnBoard = new Set(boardCards.map(c => c.instanceId));
         const elementsToRemove = [];
 
         // Identify elements to remove
-        boardElement.querySelectorAll('.card[data-card-id]').forEach(el => {
-            const cardId = el.dataset.cardId;
-            if (!currentCardIdsOnBoard.has(cardId)) {
+        boardElement.querySelectorAll('.card[data-card-instance-id]').forEach(el => {
+            const instanceId = el.dataset.cardInstanceId;
+            if (!currentCardInstanceIdsOnBoard.has(instanceId)) {
                 elementsToRemove.push(el);
             }
         });
 
         // Remove elements that are no longer in the logical board state
         elementsToRemove.forEach(el => {
-            console.log(`Removing stale card ${el.dataset.cardId} from ${isOpponent ? 'opponent' : 'player'} board UI.`);
-             if (this.uiManager.cardElements.has(el.dataset.cardId)) {
-                 this.uiManager.unregisterCardElement(el.dataset.cardId);
+            const instanceId = el.dataset.cardInstanceId;
+            console.log(`Removing stale card ${instanceId} from ${isOpponent ? 'opponent' : 'player'} board UI.`);
+             if (this.uiManager.cardElements.has(instanceId)) {
+                 this.uiManager.unregisterCardElement(instanceId); // Use instanceId
              } else if (el.parentNode) {
                  el.parentNode.removeChild(el);
              }
@@ -51,27 +53,31 @@ export class GameplayRenderer {
 
         // Add or update cards
         boardCards.forEach(gameCard => {
-            let cardElement = boardElement.querySelector(`[data-card-id="${gameCard.id}"]`);
+            if (!gameCard || !gameCard.instanceId) {
+                console.error("RenderBoard error: Invalid gameCard data received.", gameCard);
+                return; // Skip invalid card data
+            }
+            const instanceId = gameCard.instanceId;
+            let cardElement = boardElement.querySelector(`[data-card-instance-id="${instanceId}"]`);
 
             if (!cardElement) {
-                const existingElement = this.uiManager.cardElements.get(gameCard.id);
+                const existingElement = this.uiManager.cardElements.get(instanceId);
                 if (existingElement && existingElement.parentElement !== boardElement) {
-                     console.log(`Moving card ${gameCard.id} to ${isOpponent ? 'opponent' : 'player'} board.`);
+                     console.log(`Moving card ${instanceId} to ${isOpponent ? 'opponent' : 'player'} board.`);
+                     // Don't remove listener here, let updateCardElement handle it based on isHandCard
                      existingElement.parentElement.removeChild(existingElement);
                      cardElement = existingElement;
                      cardElement.className = 'card gameplay-card board-card card-small game-card-active'; // Reset classes
-                     // Remove hand listener if it exists
-                     cardElement.removeEventListener('click', this.gameplayController.boundPlayCardHandler);
                      boardElement.appendChild(cardElement);
                 } else if (!existingElement) {
-                     console.log(`Rendering new card ${gameCard.id} to ${isOpponent ? 'opponent' : 'player'} board.`);
-                     const cardComponent = new Card(gameCard.project, true);
+                     console.log(`Rendering new card ${instanceId} to ${isOpponent ? 'opponent' : 'player'} board.`);
+                     const cardComponent = new Card(gameCard.project, true); // Project data needed for visual card
                      cardElement = cardComponent.createCardElement();
                      cardElement.classList.add('gameplay-card', 'board-card', 'card-small', 'game-card-active');
-                     this.uiManager.registerCardElement(gameCard.id, cardElement);
+                     this.uiManager.registerCardElement(instanceId, cardElement); // Register with instanceId
                      boardElement.appendChild(cardElement);
                 } else {
-                    cardElement = existingElement;
+                    cardElement = existingElement; // Card already on this board
                 }
             }
 
@@ -90,25 +96,27 @@ export class GameplayRenderer {
              handCards = []; // Attempt to recover
          }
 
-        const currentCardIdsInHand = new Set(handCards.map(c => c.id));
+        // --- Use instanceId ---
+        const currentCardInstanceIdsInHand = new Set(handCards.map(c => c.instanceId));
         const elementsToRemove = [];
         const existingElements = new Map();
 
         // Identify elements to remove or keep
-        this.playerHandElement.querySelectorAll('.card[data-card-id]').forEach(el => {
-            const cardId = el.dataset.cardId;
-            if (!currentCardIdsInHand.has(cardId)) {
+        this.playerHandElement.querySelectorAll('.card[data-card-instance-id]').forEach(el => {
+            const instanceId = el.dataset.cardInstanceId;
+            if (!currentCardInstanceIdsInHand.has(instanceId)) {
                 elementsToRemove.push(el);
             } else {
-                existingElements.set(cardId, el);
+                existingElements.set(instanceId, el);
             }
         });
 
         // Remove elements no longer in hand
         elementsToRemove.forEach(el => {
-             console.log(`Removing stale card ${el.dataset.cardId} from hand UI.`);
-              if (this.uiManager.cardElements.has(el.dataset.cardId)) {
-                 this.uiManager.unregisterCardElement(el.dataset.cardId);
+             const instanceId = el.dataset.cardInstanceId;
+             console.log(`Removing stale card ${instanceId} from hand UI.`);
+              if (this.uiManager.cardElements.has(instanceId)) {
+                 this.uiManager.unregisterCardElement(instanceId); // Use instanceId
              } else if (el.parentNode) {
                  el.parentNode.removeChild(el);
              }
@@ -116,21 +124,20 @@ export class GameplayRenderer {
 
         // Add or update cards
         handCards.forEach(gameCard => {
-            let cardElement = existingElements.get(gameCard.id);
+             if (!gameCard || !gameCard.instanceId) {
+                console.error("RenderHand error: Invalid gameCard data received.", gameCard);
+                return; // Skip invalid card data
+            }
+            const instanceId = gameCard.instanceId;
+            let cardElement = existingElements.get(instanceId);
 
             if (!cardElement) {
-                console.log(`Rendering new card ${gameCard.id} to hand.`);
-                const cardComponent = new Card(gameCard.project, true);
+                console.log(`Rendering new card ${instanceId} to hand.`);
+                const cardComponent = new Card(gameCard.project, true); // Project data needed for visual card
                 cardElement = cardComponent.createCardElement();
                 cardElement.classList.add('gameplay-card', 'hand-card', 'card-small', 'game-card-active');
-                this.uiManager.registerCardElement(gameCard.id, cardElement);
+                this.uiManager.registerCardElement(instanceId, cardElement); // Register with instanceId
                 this.playerHandElement.appendChild(cardElement);
-
-                // Add play card interaction ONLY to hand cards
-                cardElement.removeEventListener('click', this.gameplayController.boundPlayCardHandler);
-                // Use the controller's bound handler
-                this.gameplayController.boundPlayCardHandler = this.gameplayController.handlePlayCardClick.bind(this.gameplayController, gameCard.id);
-                cardElement.addEventListener('click', this.gameplayController.boundPlayCardHandler);
             }
 
              this.updateCardElement(cardElement, gameCard, true); // Update visuals, isHandCard=true
@@ -139,9 +146,12 @@ export class GameplayRenderer {
 
     // Update individual card element visuals
     updateCardElement(cardElement, gameCard, isHandCard) {
-        if (!cardElement || !gameCard) return; // Safety check
+        if (!cardElement || !gameCard || !gameCard.instanceId) {
+             console.error("updateCardElement error: Invalid cardElement or gameCard data", cardElement, gameCard);
+             return;
+        } // Safety check
 
-        cardElement.dataset.cardId = gameCard.id; // Ensure ID is set
+        cardElement.dataset.cardInstanceId = gameCard.instanceId; // --- Use instanceId ---
 
         const powerEl = cardElement.querySelector('.card-power');
         const healthEl = cardElement.querySelector('.card-health');
@@ -156,7 +166,13 @@ export class GameplayRenderer {
         cardElement.classList.toggle('is-stealthed', !!gameCard.isStealthed);
         cardElement.classList.toggle('can-attack', !!gameCard.canAttack && gameCard.power > 0 && !isHandCard); // Only show can-attack on board
 
-        // Indicate if card is playable (only relevant for hand cards)
+        // Handle click listener attachment/detachment
+        // Remove previous listener to avoid duplicates if the card moves back and forth or re-renders
+        if (cardElement.__boundPlayCardHandler__) {
+             cardElement.removeEventListener('click', cardElement.__boundPlayCardHandler__);
+             delete cardElement.__boundPlayCardHandler__; // Clean up property
+        }
+
         if (isHandCard) {
             const playerState = this.gameplayController.gameEngine.getPlayerState(); // Access engine via controller
             const gameState = this.gameplayController.gameEngine.getGameState();
@@ -165,6 +181,14 @@ export class GameplayRenderer {
                                && gameState.isPlayerTurn
                                && !gameState.gameOver;
             cardElement.classList.toggle('is-playable', isPlayable);
+
+            // Add play card interaction ONLY to playable hand cards
+            if (isPlayable) {
+                 // --- Use instanceId in click handler ---
+                 const boundHandler = this.gameplayController.handlePlayCardClick.bind(this.gameplayController, gameCard.instanceId);
+                 cardElement.addEventListener('click', boundHandler);
+                 cardElement.__boundPlayCardHandler__ = boundHandler; // Store reference for removal
+            }
         } else {
             cardElement.classList.remove('is-playable');
         }

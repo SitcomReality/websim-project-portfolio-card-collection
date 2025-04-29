@@ -4,8 +4,8 @@ import { applyOnDamagedEffects } from './mechanics/abilities.js'; // Import the 
 export class GameCard {
     constructor(project) {
         this.project = project;
-        this.projectId = project.id; // Keep original project ID for reference
-        this.instanceId = crypto.randomUUID(); // Unique ID for this specific card instance
+        this.projectId = project.id; // Keep original project ID for reference (use projectId consistently)
+        this.instanceId = crypto.randomUUID(); // Unique ID for this specific card instance in the game
         this.tags = project.tags || [];
         this.category = project.category;
 
