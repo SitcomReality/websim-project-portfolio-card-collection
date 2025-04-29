@@ -1,5 +1,5 @@
 import { applyOnDeathEffects } from './abilities.js';
-import { applyAuraEffects } from './auras.js'; // Import aura logic
+import { applyAuraEffects } from './auras.js'; // Correct import path
 
 export class CombatResolver {
     constructor(gameEngine, uiManager) {
