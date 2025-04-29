@@ -38,39 +38,45 @@
 }
 
 .card-front {
-    background-color: white; 
-    background-blend-mode: multiply; 
+    position: relative;
+    background-color: transparent;
     padding: var(--spacing-sm);
     box-sizing: border-box;
-
-    border-style: solid;
-    border-width: 16px; 
-    border-image-source: url('/cardbg.png');
-    border-image-slice: 32 fill; 
-    border-image-width: 32px; 
-    border-image-outset: 0;
-    border-image-repeat: stretch; 
-
-    /* Ensure category colors are applied for blending */
-    /* These will now act as the color to blend with the greyscale image */
 }
 
-.card-front.category-Tools { 
-    background-color: var(--tools-color); 
+.card-front::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-color: var(--card-bg-color, transparent);
+    background-image: url('/cardbg.png');
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    mix-blend-mode: multiply;
+    z-index: 0;
+    border-radius: var(--card-border-radius);
 }
 
-.card-front.category-Games { 
-    background-color: var(--games-color); 
+.card-front > * {
+    position: relative;
+    z-index: 1;
 }
 
-.card-front.category-Informational { 
-    background-color: var(--informational-color); 
+.card-front.category-Tools {
+    --card-bg-color: var(--tools-color);
 }
 
-.card-front.category-Motley { 
-    background-color: var(--motley-color); 
+.card-front.category-Games {
+    --card-bg-color: var(--games-color);
 }
 
+.card-front.category-Informational {
+    --card-bg-color: var(--informational-color);
+}
+
+.card-front.category-Motley {
+    --card-bg-color: var(--motley-color);
+}
 
 .card-back {
     transform: rotateY(180deg);
