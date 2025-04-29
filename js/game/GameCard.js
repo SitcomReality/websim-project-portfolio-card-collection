@@ -22,7 +22,7 @@ export class GameCard {
         this.auraHealthBonus = 0;
         this.hasShield = false;
         this.isStealthed = false;
-        this.canAttack = false;
+        this.canAttack = false; // Card cannot attack the turn it is played unless it has Charge/Rush
         // Store ability text directly for easier access
         this.abilityText = gameAttrs?.ability || "";
     }
@@ -65,6 +65,7 @@ export class GameCard {
      */
     takeDamage(amount, gameEngine) { // Added gameEngine parameter
         if (amount <= 0) return false;
+        if (this.isDestroyed()) return true; // Already destroyed, cannot take more damage
 
         if (this.hasShield) {
             console.log(`${this.project.title} Shield absorbed ${amount} damage.`);
@@ -79,12 +80,14 @@ export class GameCard {
 
         if (this.isDestroyed()) {
              console.log(`${this.project.title} was destroyed.`);
+             this.health = 0; // Ensure health doesn't go below 0 visually
             return true; // Destroyed
         } else {
             // Survived damage, trigger OnDamaged effects
             console.log(`${this.project.title} was damaged but survived.`);
             if (gameEngine?.uiManager) { // Check if engine and uiManager are available
-                 applyOnDamagedEffects(this, gameEngine, gameEngine.uiManager);
+                 // Use Promise.resolve to handle async effect without blocking takeDamage return
+                 Promise.resolve(applyOnDamagedEffects(this, gameEngine, gameEngine.uiManager));
             } else {
                 console.warn("Cannot trigger OnDamaged effects: GameEngine or UIManager not provided to takeDamage.");
             }
@@ -93,18 +96,25 @@ export class GameCard {
     }
 
     heal(amount) {
-        if (amount <= 0) return;
+        if (amount <= 0 || this.isDestroyed()) return; // Cannot heal if destroyed
         this.health = Math.min(this.health + amount, this.maxHealth);
         console.log(`${this.project.title} healed for ${amount}. Health: ${this.health}/${this.maxHealth}`);
     }
 
     buff(powerIncrease, healthIncrease) {
-        this.basePower += powerIncrease;
-        this.baseHealth += healthIncrease;
-        // Increase current health only if buffing health, don't heal past maxHealth implicitly
-        this.health += healthIncrease; // Apply health increase to current health as well
-        // Max health increases are handled by recalculateStats
+        // Buffs affect base stats, which then affect current stats via recalculateStats
+        this.basePower = Math.max(0, this.basePower + powerIncrease); // Prevent negative base power
+        this.baseHealth += healthIncrease; // Base health can increase indefinitely
+
+        // Only increase current health by the amount of the health buff, don't overheal
+        // unless the buff specifically says "set health to X" which is handled differently.
+        if (healthIncrease > 0) {
+             this.health += healthIncrease;
+        }
+
+        // Recalculate current power and max health based on new base stats + auras
         this.recalculateStats();
+
         console.log(`${this.project.title} buffed by +${powerIncrease}/+${healthIncrease}. Base: ${this.basePower}/${this.baseHealth}, Current: ${this.power}/${this.health}/${this.maxHealth}`);
     }
 
@@ -113,40 +123,51 @@ export class GameCard {
         this.auraPowerBonus = powerBonus;
         this.auraHealthBonus = healthBonus;
 
-        // Adjust current health based on aura health change, clamping between 1 and new maxHealth
-        const oldMaxHealth = this.maxHealth;
-        const newMaxHealth = Math.max(1, this.baseHealth + this.auraHealthBonus);
-        // If the aura is removed (healthChange < 0), reduce current health proportionally, but not below 1
-        if (healthChange < 0) {
-             this.health = Math.max(1, this.health + healthChange);
-        }
-         // If the aura is added (healthChange > 0), current health might already be full from other sources, so don't just add.
-         // Clamp health to the new max health ceiling.
-         this.health = Math.min(this.health, newMaxHealth);
-
+        // Recalculate stats based on new aura values
         this.recalculateStats();
+
+        // Adjust current health based on aura health change *after* max health is updated
+        // If the aura is removed (healthChange < 0), reduce current health proportionally, but not below 1
+        // If the aura is added (healthChange > 0), current health stays same unless it exceeds new max
+        if (healthChange < 0) {
+             this.health = Math.max(1, this.health + healthChange); // Ensure health doesn't drop below 1 from aura removal unless already 0
+        }
+        // Clamp health to the recalculated max health ceiling
+        this.health = Math.min(this.health, this.maxHealth);
+
+        // Ensure health is 0 if it should be
+        if (this.baseHealth <= 0 && this.auraHealthBonus <= 0) {
+            this.health = 0;
+        }
     }
 
 
     recalculateStats() {
-        this.power = Math.max(0, this.basePower + this.auraPowerBonus);
-        this.maxHealth = Math.max(1, this.baseHealth + this.auraHealthBonus);
+        // Recalculate max health first
+        this.maxHealth = Math.max(1, this.baseHealth + this.auraHealthBonus); // Max health cannot be less than 1
+
+        // Recalculate power
+        this.power = Math.max(0, this.basePower + this.auraPowerBonus); // Power can be 0
+
         // Ensure current health never exceeds max health after recalculation
         this.health = Math.min(this.health, this.maxHealth);
-        // Also ensure health doesn't somehow drop below 1 unless it's already <= 0
+
+        // Ensure health is not negative, unless it was already 0 or less
         if (this.health > 0) {
-             this.health = Math.max(1, this.health);
+             this.health = Math.max(1, this.health); // If it was positive, ensure it's at least 1
+        } else {
+            this.health = 0; // If it was zero or negative, clamp to 0
         }
-
-
-        // console.log(`${this.project.title} recalculated stats. Power: ${this.power}, Max Health: ${this.maxHealth}, Health: ${this.health}`);
     }
 
+    // Called when the card performs an attack action during combat
     attack() {
         if (this.isStealthed) {
             console.log(`${this.project.title} lost Stealth by attacking.`);
             this.loseStealth();
         }
+        // This card cannot attack again this combat phase
+        // It will be reset by resetTurn() at the *start* of the owner's next turn.
         this.canAttack = false;
     }
 
@@ -178,8 +199,11 @@ export class GameCard {
         }
     }
 
+    /** Called at the start of the owner's turn to reset attack state */
     resetTurn() {
+        // Card can potentially attack this turn if it's been on the board
         this.canAttack = true;
+        // Note: Actual ability to attack also depends on power > 0 and game state.
     }
 
     isDestroyed() {
