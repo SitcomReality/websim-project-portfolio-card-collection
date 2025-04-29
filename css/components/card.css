@@ -19,7 +19,6 @@
     transition: transform 0.6s;
     transform-style: preserve-3d;
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-    border-radius: var(--card-border-radius);
 }
 
 .card.flipped .card-inner {
@@ -32,46 +31,39 @@
     height: 100%;
     backface-visibility: hidden;
     border-radius: var(--card-border-radius);
-    overflow: hidden;
+    overflow: hidden; 
     display: flex;
     flex-direction: column;
 }
 
 .card-front {
-    padding: var(--spacing-sm);
+    background-color: white; 
+    padding: var(--spacing-sm); 
     box-sizing: border-box;
-    
-    /* Using border-image with fill */
+
     border-style: solid;
-    border-width: 16px;
+    border-width: 16px; 
     border-image-source: url('/cardbg.png');
-    border-image-slice: 32 fill;
-    border-image-width: 32px;
-    border-image-outset: 0;
-    border-image-repeat: repeat;
-    
-    /* Default background color (for cards with no category) */
-    background-color: white;
-    
-    /* This is the key property for blending the background color with the border-image */
-    background-blend-mode: multiply;
+    border-image-slice: 32 fill; 
+    border-image-width: 32px; 
+    border-image-outset: 0; 
+    border-image-repeat: repeat; 
 }
 
-/* Category-specific background colors that will blend with the cardbg image */
-.card-front.category-Tools { 
-    background-color: rgba(52, 152, 219, 0.4); /* --tools-color with opacity */
+.card.category-Tools .card-front {
+    border-image-source: url('/cardbg-blue.png');
 }
 
-.card-front.category-Games { 
-    background-color: rgba(231, 76, 60, 0.4); /* --games-color with opacity */
+.card.category-Games .card-front {
+    border-image-source: url('/cardbg-orange.png');
 }
 
-.card-front.category-Informational { 
-    background-color: rgba(46, 204, 113, 0.4); /* --informational-color with opacity */
+.card.category-Informational .card-front {
+    border-image-source: url('/cardbg-green.png');
 }
 
-.card-front.category-Motley { 
-    background-color: rgba(155, 89, 182, 0.4); /* --motley-color with opacity */
+.card.category-Motley .card-front {
+    border-image-source: url('/cardbg-purple.png');
 }
 
 .card-back {
@@ -81,17 +73,16 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: var(--spacing-sm);
-    box-sizing: border-box;
+    padding: var(--spacing-sm); 
 }
 
 .card-header {
     display: flex;
-    flex-direction: column;
+    flex-direction: column; 
     width: 100%;
-    height: 60px;
-    margin-bottom: var(--spacing-xs);
-    position: relative;
+    height: 60px; 
+    margin-bottom: var(--spacing-xs); 
+    position: relative; 
     z-index: 1;
 }
 
@@ -105,7 +96,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     display: -webkit-box;
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: 2; 
     -webkit-box-orient: vertical;
 }
 
@@ -113,11 +104,9 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--spacing-xs);
-    height: 26px;
+    height: 26px; 
     overflow: hidden;
-    min-height: 26px;
-    justify-content: center;
-    align-items: center;
+    min-height: 26px; 
 }
 
 .card-tag {
@@ -126,7 +115,7 @@
     border-radius: 3px;
     white-space: nowrap;
     text-transform: uppercase;
-    height: 18px;
+    height: 18px; 
     line-height: 14px;
     display: inline-flex;
     align-items: center;
@@ -134,13 +123,13 @@
 
 .card-thumbnail {
     height: 120px;
-    background-color: var(--light-color);
-    margin-bottom: var(--spacing-xs);
+    background-color: var(--light-color); 
+    margin-bottom: var(--spacing-xs); 
     border-radius: 4px;
     overflow: hidden;
     position: relative;
     z-index: 1;
-    min-height: 120px;
+    min-height: 120px; 
     max-height: 120px;
 }
 
@@ -152,17 +141,14 @@
 
 .card-description {
     font-size: 0.9rem;
-    height: 80px;
+    height: 80px; 
     overflow-y: auto;
-    margin-bottom: var(--spacing-xs);
+    margin-bottom: var(--spacing-xs); 
     position: relative;
     z-index: 1;
     padding: var(--spacing-xs);
-    min-height: 80px;
+    min-height: 80px; 
     max-height: 80px;
-    background-color: rgba(255, 255, 255, 0.6);
-    border-radius: 3px;
-    color: var(--dark-color);
 }
 
 .card-footer {
@@ -171,37 +157,8 @@
     align-items: center;
     position: relative;
     z-index: 1;
-    height: 30px;
-    min-height: 30px;
-}
-
-.card-category {
-    display: inline-block;
-    padding: var(--spacing-xs) var(--spacing-xs);
-    border-radius: 3px;
-    font-size: 0.8rem;
-    font-weight: bold;
-    color: white;
-    height: 20px;
-    line-height: 14px;
-    min-width: 70px;
-    text-align: center;
-}
-
-.card-category.category-Tools { 
-    background-color: var(--tools-color); 
-}
-
-.card-category.category-Games { 
-    background-color: var(--games-color); 
-}
-
-.card-category.category-Informational { 
-    background-color: var(--informational-color); 
-}
-
-.card-category.category-Motley { 
-    background-color: var(--motley-color); 
+    height: 30px; 
+    min-height: 30px; 
 }
 
 .card-category:empty {
@@ -210,10 +167,25 @@
     min-width: 70px;
 }
 
+.category-Tools,
+.category-Games,
+.category-Informational,
+.category-Motley {
+    background-color: transparent; 
+    color: var(--dark-color); 
+}
+
+:root {
+    --tools-color: #3498db;
+    --games-color: #e74c3c;
+    --informational-color: #2ecc71;
+    --motley-color: #9b59b6;
+}
+
 .view-project {
     font-size: 0.8rem;
-    padding: var(--spacing-xs) var(--spacing-xs);
-    height: 24px;
+    padding: var(--spacing-xs) var(--spacing-xs); 
+    height: 24px; 
     display: flex;
     align-items: center;
     justify-content: center;
@@ -230,29 +202,25 @@
     font-weight: bold;
     background-color: white;
     color: var(--dark-color);
-    z-index: 2;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    z-index: 2; 
 }
 
 .card-cost {
     top: 10px;
     right: 10px;
-    background-color: #3498db;
-    color: white;
+    background-color: #3498db; 
 }
 
 .card-power {
     bottom: 10px;
     left: 10px;
-    background-color: #e74c3c;
-    color: white;
+    background-color: #e74c3c; 
 }
 
 .card-health {
     bottom: 10px;
     right: 10px;
-    background-color: #2ecc71;
-    color: white;
+    background-color: #2ecc71; 
 }
 
 .card-ability {
@@ -261,12 +229,11 @@
     font-size: 0.9rem;
     background-color: rgba(255, 255, 255, 0.1);
     border-radius: 4px;
-    position: relative;
+    position: relative; 
     z-index: 1;
-    height: 100px;
+    height: 100px; 
     overflow-y: auto;
     margin: var(--spacing-md) 0;
-    box-sizing: border-box;
 }
 
 .tag-WIP {

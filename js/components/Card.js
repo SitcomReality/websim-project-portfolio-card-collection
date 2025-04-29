@@ -9,7 +9,6 @@ export class Card {
         // Clone the card template
         const template = document.getElementById('card-template');
         const cardElement = template.content.cloneNode(true).children[0];
-        const cardFront = cardElement.querySelector('.card-front'); // Get reference to front face
 
         // Add class for gameplay cards
         if (this.isGameplayCard) {
@@ -20,24 +19,28 @@ export class Card {
         cardElement.dataset.category = this.project.category || '';
         cardElement.dataset.tags = this.project.tags ? this.project.tags.join(',') : '';
 
-        // Set card content
-        cardFront.querySelector('.card-title').textContent = this.project.title;
-        cardFront.querySelector('.card-description').textContent = this.project.description;
+        // Add category class to the main card element for styling hooks
+        if (this.project.category) {
+            cardElement.classList.add(`category-${this.project.category}`);
+        }
 
-        // Set category - ensure we always have a category element for consistent layout
-        const categoryElement = cardFront.querySelector('.card-category');
+        // Set card content
+        cardElement.querySelector('.card-title').textContent = this.project.title;
+        cardElement.querySelector('.card-description').textContent = this.project.description;
+
+        // Set category text - ensure we always have a category element for consistent layout
+        const categoryElement = cardElement.querySelector('.card-category');
         if (this.project.category) {
             categoryElement.textContent = this.project.category;
+            // Keep class on text element for potential specific text styling
             categoryElement.classList.add(`category-${this.project.category}`);
-            // Add category class to the card front itself for styling the border image
-            cardFront.classList.add(`category-${this.project.category}`);
         } else {
             // Leave empty but maintain the element for layout consistency
             categoryElement.textContent = '';
         }
 
         // Add tags - ensure tag container is always present
-        const tagsContainer = cardFront.querySelector('.card-tags');
+        const tagsContainer = cardElement.querySelector('.card-tags');
         if (this.project.tags && this.project.tags.length) {
             this.project.tags.forEach(tag => {
                 const tagElement = document.createElement('span');
@@ -52,13 +55,12 @@ export class Card {
             const thumbnail = document.createElement('img');
             thumbnail.src = this.project.thumbnail;
             thumbnail.alt = this.project.title;
-            cardFront.querySelector('.card-thumbnail').appendChild(thumbnail);
+            cardElement.querySelector('.card-thumbnail').appendChild(thumbnail);
         }
 
         // Set view project button link
-        const viewButton = cardFront.querySelector('.view-project');
-        viewButton.addEventListener('click', (e) => {
-            e.stopPropagation(); // Prevent card flip if clicking button
+        const viewButton = cardElement.querySelector('.view-project');
+        viewButton.addEventListener('click', () => {
             window.location.href = this.project.url || '#';
         });
 
@@ -69,13 +71,10 @@ export class Card {
             cardElement.querySelector('.card-health').textContent = this.project.gameAttributes.health;
             cardElement.querySelector('.card-ability').textContent = this.project.gameAttributes.ability;
 
-            // Add double-click handler to flip card (only if game attributes exist)
+            // Add click handler to flip card
             cardElement.addEventListener('dblclick', () => {
                 cardElement.classList.toggle('flipped');
             });
-        } else {
-             // If no game attributes, hide the back face elements potentially or ensure flipping is disabled
-             // For now, double click won't be added, effectively disabling flip for non-game cards
         }
 
         this.element = cardElement;
@@ -90,12 +89,10 @@ export class Card {
     }
 
     update(newData) {
-        // Example update logic - expand as needed
-        if (newData.title && this.element) this.element.querySelector('.card-title').textContent = newData.title;
-        if (newData.description && this.element) this.element.querySelector('.card-description').textContent = newData.description;
-        // Update category, tags, thumbnail etc. would require more complex logic
-        // to remove old classes/elements and add new ones.
-        this.project = { ...this.project, ...newData }; // Update internal project data
+        if (newData.title) this.element.querySelector('.card-title').textContent = newData.title;
+        if (newData.description) this.element.querySelector('.card-description').textContent = newData.description;
+
+        // Update other properties as needed
     }
 
     remove() {
