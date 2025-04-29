@@ -18,7 +18,7 @@ Represents a project card when used in the game.
 *   `hasShield`: Boolean, absorbs one instance of damage.
 *   `isStealthed`: Boolean, cannot be targeted by attacks (but can be hit by random effects). Loses stealth when attacking.
 *   `canAttack`: Boolean, determines if the card can initiate an attack this turn. Reset at the start of the owner's turn. Set to `false` when played or after attacking.
-*   `ability`: Text description (currently unused for complex logic).
+*   `ability`: Text description (currently only used for display and basic effects in `effects.js`, not complex logic).
 
 **Methods:**
 
@@ -26,7 +26,7 @@ Represents a project card when used in the game.
 *   `takeDamage(amount)`: Reduces health, handles shield, returns `true` if destroyed.
 *   `heal(amount)`: Increases health up to `maxHealth`.
 *   `buff(powerIncrease, healthIncrease)`: Increases *base* stats and current health/maxHealth. Calls `recalculateStats`.
-*   `applyAuraBuffs(powerBonus, healthBonus)`: Sets aura bonuses and recalculates stats.
+*   `applyAuraBuffs(powerBonus, healthBonus)`: Sets aura bonuses and recalculates stats. Handles health adjustments based on delta in aura health bonus.
 *   `recalculateStats()`: Updates `power` and `maxHealth` based on `baseStats` and `auraBonuses`. Ensures health doesn't exceed new maxHealth.
 *   `attack()`: Marks the card as having attacked (`canAttack = false`), removes stealth if present.
 *   `gainShield()`, `loseShield()`, `gainStealth()`, `loseStealth()`: Manage status effects.
@@ -49,13 +49,12 @@ Handles effects triggered by card plays, deaths, or ongoing auras.
 *   **`auras.js`:**
     *   `applyAuraEffects(board, uiManager)`: Calculates and applies ongoing effects from cards on a board.
         *   Iterates through each card on the board.
-        *   Resets existing aura bonuses (`applyAuraBuffs(0, 0)`).
-        *   Calculates new bonuses based on *other* cards present (e.g., 'Popular' tag grants +1 Attack for each *other* 'Popular' card).
-        *   Applies the calculated bonuses using `applyAuraBuffs(powerBonus, healthBonus)`.
+        *   Calculates total aura bonuses for each card based on *other* cards present (e.g., 'Popular' tag grants +1 Attack for each *other* 'Popular' card).
+        *   Applies the calculated bonuses using `card.applyAuraBuffs(powerBonus, healthBonus)`.
         *   Triggers UI updates (`uiManager.updateCardStats`).
         *   Called after playing a card, after a card dies, or whenever board state changes might affect auras.
-*   **`effects.js`:** (Currently basic, potential for expansion)
-    *   `applyCardEffects(card, gameEngine)`: Placeholder for parsing ability text (e.g., "Draw a card"). Not fully integrated yet.
+*   **`effects.js`:**
+    *   `applyCardEffects(card, gameEngine)`: Placeholder for parsing ability text (e.g., "Draw a card"). Currently minimal implementation, not fully integrated.
 
 ## 3. Combat (`js/game/mechanics/combat.js`)
 
@@ -131,9 +130,9 @@ Orchestrate the game turns, state transitions, and interaction between component
     *   Tracks `turn`, `isPlayerTurn`, `gameOver`, `winner`.
     *   Simple state machine.
 *   **`TurnManager` Class:**
-    *   Manages the sequence of turns and phases.
+    *   Manages the sequence of turns and phases using async/await.
     *   `startGame()`: Initializes player turn.
-    *   `playerEndTurn()`: Transitions to opponent's turn.
+    *   `playerEndTurn()`: Transitions to opponent's turn, waits for opponent actions and combat.
     *   `startOpponentTurn()`: Opponent draws, resets, performs actions (`opponent.performTurnActions`), then starts combat.
     *   `startCombatPhase()`: Calls `combatResolver.resolveCombat()`, checks game over.
     *   `startNextPlayerTurn()`: Increments turn counter, transitions back to player.
@@ -142,10 +141,10 @@ Orchestrate the game turns, state transitions, and interaction between component
 *   **`GameEngine` Class:**
     *   Central hub, holds instances of `GameState`, `DeckManager`, `Player`, `Opponent`, `TurnManager`, `CombatResolver`, `UIManager`.
     *   Provides state accessors (`getGameState`, `getPlayerState`, `getOpponentState`).
-    *   Exposes player actions (`playerDrawCard`, `playCard`, `endTurn`) to the UI layer (`Gameplay.js`).
+    *   Exposes player actions (`playerDrawCard`, `playCard`, `endTurn`) to the UI layer (`GameplayController.js`).
     *   Initializes the game (`startGame`).
 
-## 6. UI (`js/game/UIManager.js`, `js/components/Gameplay.js`)
+## 6. UI (`js/game/UIManager.js`, `js/components/Gameplay.js`, `js/components/GameplayController.js`, `js/components/GameplayRenderer.js`)
 
 Handles rendering and interactions.
 
@@ -153,13 +152,16 @@ Handles rendering and interactions.
     *   Manages DOM elements, animations, toasts, and card element registration/lookup (`cardElements` Map).
     *   Provides methods for animating actions (`animateAttack`, `animateCardDestroyed`, etc.) and updating specific UI parts (`updatePlayerResources`, `updateCardStats`).
     *   Contains `delay` utility.
-    *   Holds references to `gameplayUpdater` and `updateGameControls` (from `Gameplay.js`) for broader updates.
+    *   Holds references to `gameplayUpdater` and `updateGameControls` (callbacks set by `Gameplay.js`).
 *   **`Gameplay` Class:** (`js/components/Gameplay.js`)
-    *   Initializes `GameEngine` and `UIManager`.
-    *   Connects UI buttons (`drawCard`, `endTurn`, `restartGame`) to `GameEngine` methods.
-    *   `updateUI()`: Main rendering loop, gets state from `GameEngine` and calls rendering helpers.
-    *   `renderBoard()`, `renderHand()`: Efficiently update card elements in specific containers, reusing/moving existing elements where possible, adding click listeners to hand cards.
-    *   `updateCardElement()`: Updates individual card visuals (stats, status effects, playability).
-    *   `handlePlayCardClick()`: Called when a hand card is clicked, attempts to play it via `GameEngine`.
+    *   Initializes `GameEngine`, `UIManager`, `GameplayController`, `GameplayRenderer`.
+    *   Connects `UIManager` callbacks.
+    *   `initialize()`: Starts the game engine and performs initial UI update.
+    *   `updateUI()`: Main rendering orchestrator, gets state from `GameEngine`, calls `Renderer` and `Controller` methods. Handles game over display logic.
+*   **`GameplayController` Class:** (`js/components/GameplayController.js`)
+    *   Handles user interactions (button clicks, hand card clicks).
+    *   Connects UI events to `GameEngine` methods.
     *   `updateGameControls()`: Enables/disables UI elements based on game state.
-
+*   **`GameplayRenderer` Class:** (`js/components/GameplayRenderer.js`)
+    *   `renderBoard()`, `renderHand()`: Efficiently update card elements in specific containers using `UIManager.cardElements`, reusing/moving/creating DOM elements as needed. Adds click listeners to hand cards via the `GameplayController`.
+    *   `updateCardElement()`: Updates individual card visuals (stats, status effects, playability).
