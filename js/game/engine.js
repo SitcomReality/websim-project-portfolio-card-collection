@@ -6,31 +6,53 @@ import { Opponent } from './Opponent.js';
 import { TurnManager } from './TurnManager.js';
 
 export class GameEngine {
-    constructor(projects, uiManager = null) {
-        this.allProjects = projects.filter(p => p.category); // Require category for stats
-        this.uiManager = uiManager;
+    constructor(projects, uiManager) { 
+        this.allProjects = projects.filter(p => p.category); 
+        this.uiManager = uiManager; 
 
-        // Instantiate Core Modules
+        if (!this.uiManager) {
+            console.warn("GameEngine created without a UIManager. UI updates and animations will be disabled.");
+            this.uiManager = {
+                updatePlayerResources: () => {},
+                updateBoard: () => {},
+                registerCardElement: () => {},
+                unregisterCardElement: () => {},
+                getCardElement: () => null,
+                animateAttack: async () => {},
+                animateCardDestroyed: async () => {},
+                animateDirectAttack: async () => {},
+                animateOpponentPlayCard: async () => {},
+                animateCardCannotPlay: () => {},
+                updateCardStats: () => {},
+                showToast: (msg) => console.log("TOAST (Dummy UI):", msg),
+                showCombatStart: () => console.log("UI (Dummy): Combat Start"),
+                showCombatEnd: () => console.log("UI (Dummy): Combat End"),
+                showGameOver: (winner) => console.log(`UI (Dummy): Game Over! Winner: ${winner}`),
+                delay: async (ms) => new Promise(resolve => setTimeout(resolve, ms)),
+            };
+        }
+
         this.gameState = new GameState();
         this.deckManager = new DeckManager();
         this.player = new Player(this.deckManager, this.uiManager);
         this.opponent = new Opponent(this.deckManager, this.uiManager);
         this.turnManager = new TurnManager(this.gameState, this.player, this.opponent, this.uiManager);
+
+        this.turnManager.gameEngine = this;
+        this.player.gameEngine = this;
+        this.opponent.gameEngine = this;
+
     }
 
     startGame() {
         console.log("GameEngine: Initializing new game...");
         this.gameState.reset();
         this.player.initialize(this.allProjects);
-        this.opponent.initialize(this.allProjects); // Opponent uses same projects for now
-        this.turnManager.startGame(); // Starts the turn flow (player turn 1)
+        this.opponent.initialize(this.allProjects);
+        this.turnManager.startGame(); 
 
         console.log("GameEngine: Game ready.");
-        // Initial UI update should be triggered by the caller (Gameplay.js)
-        // by fetching state via getters after calling startGame()
     }
-
-    // --- Player Actions (Delegated) ---
 
     playerDrawCard() {
         if (!this.gameState.isPlayerCurrentTurn() || this.gameState.isGameOver()) return false;
@@ -39,22 +61,13 @@ export class GameEngine {
 
     playCard(cardId) {
         if (!this.gameState.isPlayerCurrentTurn() || this.gameState.isGameOver()) return false;
-        // Pass necessary context (gameState, opponent) for effects/auras
-        return this.player.playCard(cardId, this.gameState, this.opponent);
+        return this.player.playCard(cardId, this.getOpponentState().board);
     }
 
     endTurn() {
         if (!this.gameState.isPlayerCurrentTurn() || this.gameState.isGameOver()) return;
         this.turnManager.playerEndTurn();
     }
-
-    // --- Game Over Handling ---
-
-    // Game over is now primarily managed within TurnManager checking GameState
-    // handleGameOver(playerWon) is now handled internally by TurnManager calling gameState.setGameOver
-
-    // --- Getters for UI ---
-    // Provide methods to get snapshots of state for the UI to render
 
     getGameState() {
         return {
@@ -71,31 +84,19 @@ export class GameEngine {
             patience: this.player.getPatience(),
             maxPatience: this.player.getMaxPatience(),
             score: this.player.getScore(),
-            hand: this.player.getHand(), // Returns copy
-            board: this.player.getBoard(), // Returns copy
-            deckCount: this.player.deck.length, // Example: UI might want deck count
+            hand: this.player.getHand(), 
+            board: this.player.getBoard(), 
+            deckCount: this.player.deck.length,
             discardCount: this.player.discardPile.length,
         };
     }
 
     getOpponentState() {
-        // Only return what the UI should know about the opponent
         return {
             patience: this.opponent.getPatience(),
             maxPatience: this.opponent.getMaxPatience(),
-            handCount: this.opponent.hand.length, // Usually just the count
-            board: this.opponent.getBoard(), // Returns copy
-            deckCount: this.opponent.deck.length,
-            discardCount: this.opponent.discardPile.length,
+            handCount: this.opponent.hand.length,
+            hand: this.opponent.getHand
         };
-    }
-
-    // Convenience getters from GameState
-    isGameOver() {
-        return this.gameState.isGameOver();
-    }
-
-    isPlayerTurn() {
-        return this.gameState.isPlayerCurrentTurn();
     }
 }
