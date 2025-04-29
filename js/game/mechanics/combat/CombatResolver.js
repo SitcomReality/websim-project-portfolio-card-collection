@@ -1,5 +1,5 @@
-import { applyOnDeathEffects } from './abilities.js';
-import { applyAuraEffects } from './auras.js'; // Correct import path
+import { applyOnDeathEffects } from '../abilities.js'; // Corrected path
+import { applyAuraEffects } from '../auras.js'; // Corrected path
 
 export class CombatResolver {
     constructor(gameEngine, uiManager) {
@@ -105,22 +105,22 @@ export class CombatResolver {
         const finalPlayerAttackers = this.getValidAttackers(playerBoard);
         const finalOpponentAttackers = this.getValidAttackers(opponentBoard);
 
-        if (finalPlayerAttackers.length > 0 && finalOpponentAttackers.length === 0) {
-            console.log("Player has remaining attackers, Opponent does not. Player attacks for Score.");
+        if (finalPlayerAttackers.length > 0 && opponentBoard.length === 0) { 
+            console.log("Player has remaining attackers, Opponent board is empty. Player attacks for Score.");
             await this.performDirectAttack(finalPlayerAttackers, false); // Player attacks opponent (score)
-        } else if (finalOpponentAttackers.length > 0 && finalPlayerAttackers.length === 0) {
-            console.log("Opponent has remaining attackers, Player does not. Opponent attacks Player (Sanity).");
+        } else if (finalOpponentAttackers.length > 0 && playerBoard.length === 0) { 
+            console.log("Opponent has remaining attackers, Player board is empty. Opponent attacks Player (Sanity).");
             await this.performDirectAttack(finalOpponentAttackers, true); // Opponent attacks player (sanity)
             // Check if player was defeated by direct attack
             if (this.gameEngine.player.isDefeated()) {
                 console.log("Player defeated by direct attack!");
                 this.gameEngine.gameState.setGameOver(false); // Player lost
             }
-        } else if (finalPlayerAttackers.length > 0 && finalOpponentAttackers.length > 0) {
-             console.log("Both sides still have attackers? Loop should have continued or ended differently.");
+        } else if (finalPlayerAttackers.length > 0 && finalOpponentAttackers.length > 0 && opponentBoard.length > 0 && playerBoard.length > 0) { 
+             console.log("Both sides still have attackers and cards on board? Combat loop should have continued or ended differently.");
              // This case indicates a potential logic flaw in the loop termination or attacker selection
         } else {
-            console.log("No direct attack phase needed (both sides have 0 attackers ready or boards are empty).");
+            console.log("No direct attack phase needed (either boards aren't empty or no valid attackers remain).");
         }
 
         // --- Extra final cleanup after all combat, in case of edge case fails
