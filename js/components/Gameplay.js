@@ -34,7 +34,7 @@ export class Gameplay {
         boardCards.forEach(gameCard => {
             const cardElement = new Card(gameCard.project, true).createCardElement();
             // Add game specific styling and interactions
-            cardElement.classList.add('board-card');
+            cardElement.classList.add('board-card', 'card-small'); 
             // Add current stats
             cardElement.querySelector('.card-power').textContent = gameCard.power;
             cardElement.querySelector('.card-health').textContent = gameCard.health;
@@ -48,7 +48,7 @@ export class Gameplay {
         handCards.forEach(gameCard => {
             const cardElement = new Card(gameCard.project, true).createCardElement();
             // Add game specific styling and interactions
-            cardElement.classList.add('hand-card');
+            cardElement.classList.add('hand-card', 'card-small'); 
             
             // Add play card interaction
             cardElement.addEventListener('click', () => {
@@ -85,4 +85,3 @@ export class Gameplay {
         this.updateUI();
     }
 }
-

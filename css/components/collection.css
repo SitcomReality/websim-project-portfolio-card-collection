@@ -35,7 +35,7 @@
 /* Apply smaller card styles on smaller screens */
 @media (max-width: 768px) {
     .cards-grid .card {
-        /* Apply the small card scale factor */
+        /* Apply the small card scale factor directly */
        --card-scale-factor: 0.7; 
        
        /* Re-apply variables dependent on scale factor */
@@ -43,7 +43,11 @@
        height: var(--card-height);
        border-radius: var(--card-border-radius);
        font-size: var(--card-font-size-base);
-       margin: calc(var(--spacing-md) * 0.7); /* Slightly reduce margin */
+       margin: calc(var(--spacing-sm) * var(--card-scale-factor)); /* Scale margin as well */
+
+       /* Re-apply border-image-width based on new scale factor */
+       border-image-width: var(--card-border-image-width);
+       border-width: var(--card-border-width);
     }
 }
 

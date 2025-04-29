@@ -298,8 +298,9 @@
     --card-scale-factor: 0.7; 
     width: var(--card-width);
     height: var(--card-height);
-    border-radius: var(--card-border-radius);
     font-size: var(--card-font-size-base);
+    border-radius: var(--card-border-radius);
+    margin: calc(var(--spacing-sm) * var(--card-scale-factor)); 
 }
 
 .hand .card-small {
