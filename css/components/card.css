@@ -38,7 +38,7 @@
 
 .card-front {
     background-color: white; 
-    padding: var(--spacing-md); 
+    padding: var(--spacing-sm); 
     box-sizing: border-box;
 
     border-style: solid;
@@ -57,14 +57,15 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: var(--spacing-md);
+    padding: var(--spacing-sm); 
 }
 
 .card-header {
     display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: var(--spacing-sm);
+    flex-direction: column; 
+    width: 100%;
+    height: 60px; 
+    margin-bottom: var(--spacing-xs); 
     position: relative; 
     z-index: 1;
 }
@@ -73,15 +74,23 @@
     font-size: 1rem;
     font-weight: bold;
     color: var(--dark-color);
-    height: 2.1rem;
+    height: 2.2rem;
     line-height: 1.1rem;
     text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 2; 
+    -webkit-box-orient: vertical;
 }
 
 .card-tags {
     display: flex;
     flex-wrap: wrap;
     gap: var(--spacing-xs);
+    height: 26px; 
+    overflow: hidden;
+    min-height: 26px; 
 }
 
 .card-tag {
@@ -90,16 +99,22 @@
     border-radius: 3px;
     white-space: nowrap;
     text-transform: uppercase;
+    height: 18px; 
+    line-height: 14px;
+    display: inline-flex;
+    align-items: center;
 }
 
 .card-thumbnail {
     height: 120px;
     background-color: var(--light-color); 
-    margin-bottom: var(--spacing-sm);
+    margin-bottom: var(--spacing-xs); 
     border-radius: 4px;
     overflow: hidden;
     position: relative;
     z-index: 1;
+    min-height: 120px; 
+    max-height: 120px;
 }
 
 .card-thumbnail img {
@@ -110,11 +125,14 @@
 
 .card-description {
     font-size: 0.9rem;
-    flex-grow: 1;
+    height: 80px; 
     overflow-y: auto;
-    margin-bottom: var(--spacing-sm);
+    margin-bottom: var(--spacing-xs); 
     position: relative;
     z-index: 1;
+    padding: var(--spacing-xs);
+    min-height: 80px; 
+    max-height: 80px;
 }
 
 .card-footer {
@@ -123,20 +141,36 @@
     align-items: center;
     position: relative;
     z-index: 1;
+    height: 30px; 
+    min-height: 30px; 
 }
 
 .card-category {
     display: inline-block;
-    padding: var(--spacing-xs) var(--spacing-sm);
+    padding: var(--spacing-xs) var(--spacing-xs); 
     border-radius: 3px;
     font-size: 0.8rem;
     font-weight: bold;
     color: white;
+    height: 20px; 
+    line-height: 14px;
+    min-width: 70px; 
+    text-align: center;
+}
+
+.card-category:empty {
+    background-color: transparent;
+    border: 1px dashed var(--light-color);
+    min-width: 70px;
 }
 
 .view-project {
     font-size: 0.8rem;
-    padding: var(--spacing-xs) var(--spacing-sm);
+    padding: var(--spacing-xs) var(--spacing-xs); 
+    height: 24px; 
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .card-cost, .card-power, .card-health {
@@ -179,6 +213,9 @@
     border-radius: 4px;
     position: relative; 
     z-index: 1;
+    height: 100px; 
+    overflow-y: auto;
+    margin: var(--spacing-md) 0;
 }
 
 .tag-WIP {

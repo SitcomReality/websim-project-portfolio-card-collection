@@ -23,14 +23,17 @@ export class Card {
         cardElement.querySelector('.card-title').textContent = this.project.title;
         cardElement.querySelector('.card-description').textContent = this.project.description;
         
-        // Set category
+        // Set category - ensure we always have a category element for consistent layout
         const categoryElement = cardElement.querySelector('.card-category');
         if (this.project.category) {
             categoryElement.textContent = this.project.category;
             categoryElement.classList.add(`category-${this.project.category}`);
+        } else {
+            // Leave empty but maintain the element for layout consistency
+            categoryElement.textContent = '';
         }
         
-        // Add tags
+        // Add tags - ensure tag container is always present
         const tagsContainer = cardElement.querySelector('.card-tags');
         if (this.project.tags && this.project.tags.length) {
             this.project.tags.forEach(tag => {
@@ -92,4 +95,3 @@ export class Card {
         }
     }
 }
-

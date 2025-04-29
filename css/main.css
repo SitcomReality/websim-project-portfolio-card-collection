@@ -27,12 +27,12 @@
     --popular-color: #e67e22;
     --abandonware-color: #7f8c8d;
     
-    /* Spacing */
-    --spacing-xs: 4px;
-    --spacing-sm: 8px;
-    --spacing-md: 16px;
-    --spacing-lg: 24px;
-    --spacing-xl: 32px;
+    /* Spacing - reduced for tighter card layout */
+    --spacing-xs: 3px;
+    --spacing-sm: 6px;
+    --spacing-md: 12px;
+    --spacing-lg: 20px;
+    --spacing-xl: 28px;
     
     /* Card dimensions */
     --card-width: 240px;
@@ -108,4 +108,3 @@ button:hover {
     justify-content: flex-end;
     margin-bottom: var(--spacing-md);
 }
-
