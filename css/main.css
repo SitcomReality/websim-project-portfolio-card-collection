@@ -73,9 +73,11 @@
     --card-ability-height: calc(100px * var(--card-scale-factor));
     --card-margin: calc(var(--spacing-md) * var(--card-scale-factor)); /* Add scaled margin */
 
-    /* Gameplay dimensions - reference scaled card height */
-    --board-height: calc(var(--card-height) + 2 * var(--spacing-sm));
-    --hand-height: calc(var(--card-height) + 2 * var(--spacing-sm));
+    /* Gameplay dimensions - now based on small card height */
+    --card-small-scale-factor: 0.7;
+    --card-small-height: calc(var(--card-base-height) * var(--card-small-scale-factor));
+    --board-height: calc(var(--card-small-height) + 2 * var(--spacing-sm));
+    --hand-height: calc(var(--card-small-height) + 2 * var(--spacing-sm));
 }
 
 * {
@@ -224,5 +226,5 @@ section {
 
 /* Small Card Definition - Properly sets the scale factor */
 .card-small {
-    --card-scale-factor: 0.7; /* This will cascade down and affect all card dimensions */
+    --card-scale-factor: var(--card-small-scale-factor); /* This will cascade down and affect all card dimensions */
 }
