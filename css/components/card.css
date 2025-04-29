@@ -310,12 +310,7 @@
 }
 
 .card-small {
-    --card-scale-factor: 0.7;
-    width: var(--card-width);
-    height: var(--card-height);
-    font-size: var(--card-font-size-base);
-    border-radius: var(--card-border-radius);
-    margin: calc(var(--spacing-sm) * var(--card-scale-factor));
+    transition: transform 0.3s ease, width 0.3s ease, height 0.3s ease;
 }
 
 .hand .card-small {
