@@ -68,31 +68,26 @@ Represent the player and the AI opponent.
 *   ✅ `takeDamage`, `healSanity`, `restorePatience`, `addScore`: Modifies player resources.
 *   ✅ `isDefeated`: Checks if sanity <= 0.
 
-**Opponent (`Opponent.js`):** ✅ (Core structure) 🟡 (AI Interaction)
+**Opponent (`Opponent.js`):** ✅
 
 *   ✅ Holds `deck`, `hand`, `board`, `discardPile`.
 *   ✅ Tracks `patience`, `maxPatience`, `fatigueCounter`. (No sanity/score tracked for opponent currently).
 *   ✅ `initialize`: Sets up initial state, deck, hand.
 *   ✅ `drawStartingHand`, `drawCard`: Manages drawing, handles hand limit and fatigue (logged).
 *   ✅ `startTurn`: Gains resources, draws card, resets card attack states.
-*   ✅ `performTurnActions`: Delegates to `OpponentAI.executeTurn`. ✅
-*   ✅ `triggerEndOfTurnEffects`: Calls `applyEndOfTurnEffects` for the opponent's board. ✅
-*   ✅ `restorePatience`: Modifies opponent resources. ✅
-*   🟡 **Needs Refinement:** Currently, the `OpponentAI` modifies the opponent's state (hand, board, patience) directly through the `gameEngine` reference. This should be refactored so the AI tells the `Opponent` instance *what* to do (e.g., `opponent.playCard(cardId)`), and the `Opponent` class handles its own state changes.
+*   ✅ `performTurnActions`: Delegates to `OpponentAI.executeTurn`.
+*   ✅ `playCard`: **(Refactored)** Method for the opponent to play a card. Handles validation, state change, cost deduction, triggers animation, play effects, and auras internally. Returns success/failure.
+*   ✅ `triggerEndOfTurnEffects`: Calls `applyEndOfTurnEffects` for the opponent's board.
+*   ✅ `restorePatience`: Modifies opponent resources.
 
-## 4. Opponent AI (`js/game/OpponentAI.js`) 🟡
+## 4. Opponent AI (`js/game/OpponentAI.js`) ✅ (Refactored) ⏳ (Needs Enhancement)
 
 Determines the opponent's actions.
 
 *   ✅ `executeTurn`: Contains the logic for the opponent's turn.
 *   ✅ Basic Logic: Finds cheapest playable cards and plays them sequentially until resources/board space run out.
 *   ✅ Correctly identifies playable cards based on cost and board space.
-*   ✅ Attempts to trigger UI animations (`uiManager.animateOpponentPlayCard`).
-*   ✅ Attempts to apply play effects and auras after playing a card.
-*   🟡 **Needs Refactoring (Major):** As mentioned above, the AI directly manipulates the `gameEngine.opponent` state (hand, board, patience). It should call methods on the `Opponent` instance provided by the `gameEngine` instead.
-    *   **Action:** Create an `opponent.playCard(cardId)` method in `Opponent.js`.
-    *   **Action:** Modify `OpponentAI.executeTurn` to call `this.gameEngine.opponent.playCard(cardToPlay.id)` instead of directly splicing arrays and setting patience. Ensure the `Opponent.playCard` method returns success/failure.
-    *   **Action:** Ensure `applyOnPlayEffects` and `applyAuraEffects` are correctly called after a successful opponent card play (either within `Opponent.playCard` or immediately after it returns true in the AI loop).
+*   ✅ **(Refactored)** Now correctly calls `this.gameEngine.opponent.playCard(cardId)` instead of manipulating state directly. Handles the loop based on the success/failure of the playCard call.
 *   ⏳ **Needs Enhancement (Future):** The current AI logic is very basic (play cheapest). Future enhancements could include:
     *   Considering card effects/synergies.
     *   Prioritizing removal or board control.
@@ -132,9 +127,11 @@ Manage the visual presentation and user interaction for the game.
 
 ## Summary & Next Steps for Opponent AI
 
-The core game loop, turn structure, player actions, and basic combat are implemented. The opponent exists and follows the turn structure but needs refinement in how its AI interacts with its own state.
+The core game loop, turn structure, player actions, and basic combat are implemented. The opponent AI now correctly delegates play actions to the `Opponent` class, improving the code structure.
 
-1.  **Refactor `OpponentAI.js` and `Opponent.js`:** Implement `Opponent.playCard(cardId)` and have the AI call this method instead of modifying state directly. This is the immediate priority to make the current AI logic function correctly within the game's structure.
-2.  **Enhance AI Logic (Future):** Improve the `OpponentAI.executeTurn` logic beyond simply playing the cheapest card.
+1.  **Refactor `OpponentAI.js` and `Opponent.js`:** ✅ Completed. The AI now calls `opponent.playCard()`.
+2.  **Enhance AI Logic (Future):** Improve the `OpponentAI.executeTurn` logic beyond simply playing the cheapest card. This remains the next major area for gameplay improvement.
+
+
 
 
