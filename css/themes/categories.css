@@ -1,20 +1,3 @@
-/* Tools theme */
-.card[data-category="Tools"] .card-front {
-    border: 2px solid var(--tools-color);
-}
+/* Category theme borders removed as they conflict with border-image */
 
-/* Games theme */
-.card[data-category="Games"] .card-front {
-    border: 2px solid var(--games-color);
-}
-
-/* Informational theme */
-.card[data-category="Informational"] .card-front {
-    border: 2px solid var(--informational-color);
-}
-
-/* Motley theme */
-.card[data-category="Motley"] .card-front {
-    border: 2px solid var(--motley-color);
-}
-
+/* Potential future theme adjustments could go here, e.g., background tints or text color changes */

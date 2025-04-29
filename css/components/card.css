@@ -31,78 +31,23 @@
     height: 100%;
     backface-visibility: hidden;
     border-radius: var(--card-border-radius);
-    overflow: hidden;
+    overflow: hidden; 
     display: flex;
     flex-direction: column;
 }
 
 .card-front {
-    background-color: white;
-    padding: var(--spacing-md);
+    background-color: white; 
+    padding: var(--spacing-md); 
     box-sizing: border-box;
-    
-    /* Using the card background image with corner slices */
-    background-image: 
-        /* Top-left corner */
-        url('/cardbg.png'), 
-        /* Top-right corner */
-        url('/cardbg.png'),
-        /* Bottom-right corner */
-        url('/cardbg.png'),
-        /* Bottom-left corner */
-        url('/cardbg.png'),
-        /* Top border */
-        url('/cardbg.png'),
-        /* Right border */
-        url('/cardbg.png'),
-        /* Bottom border */
-        url('/cardbg.png'),
-        /* Left border */
-        url('/cardbg.png'),
-        /* Center fill */
-        url('/cardbg.png');
-    
-    background-position:
-        /* Top-left corner */
-        0 0,
-        /* Top-right corner */
-        right 0 top 0,
-        /* Bottom-right corner */
-        right 0 bottom 0,
-        /* Bottom-left corner */
-        0 bottom,
-        /* Top border */
-        32px 0,
-        /* Right border */
-        right 0 top 32px,
-        /* Bottom border */
-        32px bottom,
-        /* Left border */
-        0 32px,
-        /* Center fill */
-        32px 32px;
-    
-    background-size:
-        /* Top-left corner */
-        32px 32px,
-        /* Top-right corner */
-        32px 32px,
-        /* Bottom-right corner */
-        32px 32px,
-        /* Bottom-left corner */
-        32px 32px,
-        /* Top border */
-        calc(100% - 64px) 32px,
-        /* Right border */
-        32px calc(100% - 64px),
-        /* Bottom border */
-        calc(100% - 64px) 32px,
-        /* Left border */
-        32px calc(100% - 64px),
-        /* Center fill */
-        calc(100% - 64px) calc(100% - 64px);
-    
-    background-repeat: no-repeat;
+
+    border-style: solid;
+    border-width: 32px; 
+    border-image-source: url('/cardbg.png');
+    border-image-slice: 32 fill; 
+    border-image-width: 32px; 
+    border-image-outset: 0; 
+    border-image-repeat: repeat; 
 }
 
 .card-back {
@@ -120,6 +65,8 @@
     justify-content: space-between;
     align-items: flex-start;
     margin-bottom: var(--spacing-sm);
+    position: relative; 
+    z-index: 1;
 }
 
 .card-title {
@@ -145,10 +92,12 @@
 
 .card-thumbnail {
     height: 120px;
-    background-color: var(--light-color);
+    background-color: var(--light-color); 
     margin-bottom: var(--spacing-sm);
     border-radius: 4px;
     overflow: hidden;
+    position: relative;
+    z-index: 1;
 }
 
 .card-thumbnail img {
@@ -162,12 +111,16 @@
     flex-grow: 1;
     overflow-y: auto;
     margin-bottom: var(--spacing-sm);
+    position: relative;
+    z-index: 1;
 }
 
 .card-footer {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    position: relative;
+    z-index: 1;
 }
 
 .card-category {
@@ -184,7 +137,6 @@
     padding: var(--spacing-xs) var(--spacing-sm);
 }
 
-/* Game card stats */
 .card-cost, .card-power, .card-health {
     position: absolute;
     width: 30px;
@@ -196,24 +148,25 @@
     font-weight: bold;
     background-color: white;
     color: var(--dark-color);
+    z-index: 2; 
 }
 
 .card-cost {
     top: 10px;
     right: 10px;
-    background-color: #3498db;
+    background-color: #3498db; 
 }
 
 .card-power {
     bottom: 10px;
     left: 10px;
-    background-color: #e74c3c;
+    background-color: #e74c3c; 
 }
 
 .card-health {
     bottom: 10px;
     right: 10px;
-    background-color: #2ecc71;
+    background-color: #2ecc71; 
 }
 
 .card-ability {
@@ -222,9 +175,10 @@
     font-size: 0.9rem;
     background-color: rgba(255, 255, 255, 0.1);
     border-radius: 4px;
+    position: relative; 
+    z-index: 1;
 }
 
-/* Tag-specific styles */
 .tag-WIP {
     background-color: var(--wip-color);
     color: white;
@@ -250,7 +204,6 @@
     color: white;
 }
 
-/* Category-specific styles */
 .category-Tools {
     background-color: var(--tools-color);
 }
@@ -266,4 +219,3 @@
 .category-Motley {
     background-color: var(--motley-color);
 }
-
