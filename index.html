@@ -79,13 +79,9 @@
                             <span class="stat-label">Patience:</span>
                             <span class="stat-value" id="patience-value">5</span>/<span id="patience-max">5</span>
                         </div>
-                        <div class="stat score">
-                            <span class="stat-label">Score:</span>
-                            <span class="stat-value" id="score-value">0</span>
-                        </div>
                     </div>
                     <div class="battlefield">
-                        <div id="opponent-side" class="opponent-board board">
+                        <div class="opponent-side">
                             <!-- Opponent cards will go here -->
                         </div>
                         <div class="player-side">
@@ -94,11 +90,8 @@
                         </div>
                     </div>
                     <div class="game-controls">
-                        <button id="begin-game" class="begin-button">Begin Game</button>
-                        <div id="in-game-controls" class="hidden">
-                            <button id="draw-card">Draw Card</button>
-                            <button id="end-turn">End Turn</button>
-                        </div>
+                        <button id="draw-card">Draw Card</button>
+                        <button id="end-turn">End Turn</button>
                         <button id="restart-game">New Game</button>
                     </div>
                 </div>
@@ -121,8 +114,6 @@
         <div class="card" data-category="" data-tags="">
             <div class="card-inner">
                 <div class="card-front">
-                    <div class="card-power"></div>
-                    <div class="card-health"></div>
                     <div class="card-header">
                         <h3 class="card-title"></h3>
                         <div class="card-tags"></div>
@@ -133,16 +124,15 @@
                     <div class="card-description"></div>
                     <div class="card-footer">
                         <span class="card-category"></span>
-                        <div class="card-cost"></div>
                         <button class="view-project">View Project</button>
                     </div>
                 </div>
                 <div class="card-back">
-                    <div class="card-title"></div>
-                    <div class="card-ability"></div>
+                    <!-- Game card stats -->
+                    <div class="card-cost"></div>
                     <div class="card-power"></div>
                     <div class="card-health"></div>
-                    <div class="card-cost"></div>
+                    <div class="card-ability"></div>
                 </div>
             </div>
         </div>
