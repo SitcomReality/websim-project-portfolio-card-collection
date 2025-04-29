@@ -26,6 +26,9 @@ export class GameCard {
         this.canAttack = false; // Card cannot attack the turn it is played unless it has Charge/Rush
         // Store ability text directly for easier access
         this.abilityText = gameAttrs?.ability || "";
+
+        // --- Edge-case tracking ---
+        this._deathrattleTriggered = false; // Prevent multiple deathrattle triggers
     }
 
     // Default calculation functions (used if gameAttributes are missing)
@@ -80,12 +83,12 @@ export class GameCard {
         this.health -= amount;
         console.log(`${this.project.title} (${this.instanceId}) took ${amount} damage. Health: ${this.health}/${this.maxHealth} (was ${healthBeforeDamage})`);
 
-        if (this.isDestroyed()) {
+        if (this.isDestroyed() && !this._deathrattleTriggered) {
              console.log(`${this.project.title} (${this.instanceId}) was destroyed by damage.`);
-             // Don't clamp health to 0 here, let it be negative if needed internally
-             // The visual representation will handle showing 0 if needed.
-            // No effects trigger on the killing blow itself usually (handled by deathrattle/cleanup)
-            return true; // Destroyed
+             return true; // Destroyed, and will handle deathrattle/cleanup
+        } else if (this.isDestroyed() && this._deathrattleTriggered) {
+            // Already processed death, don't trigger again
+            return true;
         } else {
             // Survived damage, trigger OnDamaged effects if health actually decreased
             if (this.health < healthBeforeDamage) {
@@ -149,7 +152,6 @@ export class GameCard {
             this.health = 0;
         }
     }
-
 
     recalculateStats() {
         // Recalculate max health first
@@ -239,6 +241,7 @@ export class GameCard {
         clone.isStealthed = this.isStealthed;
         clone.canAttack = this.canAttack;
         clone.abilityText = this.abilityText;
+        clone._deathrattleTriggered = false; // Always reset on clone
         return clone;
     }
 }

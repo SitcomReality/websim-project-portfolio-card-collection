@@ -100,6 +100,9 @@ export class CombatResolver {
 
         console.log("Board combat loop finished.");
 
+        // --- Ensure no dead cards remain if we bailed due to safety
+        await this.finalCleanupPass();
+
         // 3. Direct Attack Phase (Check after the loop)
         playerBoard = this.gameEngine.getPlayerState().board; // Refresh board state
         opponentBoard = this.gameEngine.getOpponentState().board;
@@ -124,6 +127,8 @@ export class CombatResolver {
             console.log("No direct attack phase needed (both sides have 0 attackers ready or boards are empty).");
         }
 
+        // --- Extra final cleanup after all combat, in case of edge case fails
+        await this.finalCleanupPass();
 
         console.log("--- Combat Phase End ---");
         await this.uiManager?.showCombatEnd?.();
@@ -189,6 +194,8 @@ export class CombatResolver {
      * @param {GameCard[]} otherBoard - The opposing board (for deathrattle targeting).
      */
     async cleanupBoard(boardToCheck, otherBoard) {
+        if (!boardToCheck || !otherBoard) return;
+
         if (this.combatSafetyCounter++ > this.MAX_COMBAT_ITERATIONS) {
             console.error("Combat cleanup safety limit reached! Aborting cleanup.");
             return;
@@ -201,9 +208,14 @@ export class CombatResolver {
         // Iterate backwards for safe removal
         for (let i = boardToCheck.length - 1; i >= 0; i--) {
             const card = boardToCheck[i];
-            // Ensure card exists before checking if destroyed
-            if (card && card.isDestroyed()) {
-                console.log(`${ownerName}'s ${card.project.title} (${card.instanceId}) was destroyed.`);
+            // Detect if card is destroyed AND hasn't triggered a deathrattle yet
+            if (
+                card &&
+                card.isDestroyed() &&
+                !card._deathrattleTriggered // New: only trigger once
+            ) {
+                card._deathrattleTriggered = true;
+                console.log(`${ownerName}'s ${card.project.title} (${card.instanceId}) was destroyed (first trigger).`);
                 // Remove from logical board *before* triggering effects
                 const destroyedCard = boardToCheck.splice(i, 1)[0];
                 destroyedCardsThisPass.push(destroyedCard);
@@ -247,7 +259,6 @@ export class CombatResolver {
              const currentBoardToCheckAgain = (ownerName === "Player") ? currentPlayerBoard : currentOpponentBoard;
              const currentOpposingBoardAgain = (ownerName === "Player") ? currentOpponentBoard : currentPlayerBoard;
 
-
             // Need to re-trigger cleanup on both boards potentially
             // Pass the potentially updated boards to the recursive calls
             await this.cleanupBoard(currentBoardToCheckAgain, currentOpposingBoardAgain); // Check self again
@@ -263,6 +274,43 @@ export class CombatResolver {
             applyAuraEffects(this.gameEngine.getOpponentState().board, this.uiManager);
             // Update UI immediately after auras are reapplied
              this.uiManager?.updateUI?.(); // Use the central update function
+        }
+    }
+
+    // FINAL CLEANUP: Run through all boards and force-remove any card with HP < 1, triggering deathrattles ONLY if not already triggered.
+    async finalCleanupPass() {
+        const boards = [
+            { board: this.gameEngine.getPlayerState().board, other: this.gameEngine.getOpponentState().board, owner: "Player" },
+            { board: this.gameEngine.getOpponentState().board, other: this.gameEngine.getPlayerState().board, owner: "Opponent" }
+        ];
+
+        let foundDead = true, passes = 0;
+        while (foundDead && passes < 8) { // Safety to avoid infinite loop here too
+            foundDead = false;
+            for (const { board, other, owner } of boards) {
+                for (let i = board.length - 1; i >= 0; i--) {
+                    const card = board[i];
+                    if (card && card.health < 1) {
+                        // Make sure we do not double-trigger deathrattle
+                        if (!card._deathrattleTriggered) {
+                            card._deathrattleTriggered = true;
+                            console.log(`[FINAL CLEANUP - ${owner}] Triggering final deathrattle for ${card.project.title} (${card.instanceId})`);
+                            const destroyedCard = board.splice(i, 1)[0];
+                            await this.uiManager?.animateCardDestroyed?.(destroyedCard);
+                            this.uiManager?.unregisterCardElement?.(destroyedCard.instanceId);
+                            await applyOnDeathEffects(destroyedCard, other, this.gameEngine, this.uiManager);
+                            foundDead = true;
+                        } else {
+                            // Already resolved, just remove it
+                            console.log(`[FINAL CLEANUP - ${owner}] Removing already deathrattled card: ${card.project.title} (${card.instanceId})`);
+                            board.splice(i, 1);
+                            this.uiManager?.unregisterCardElement?.(card.instanceId);
+                            foundDead = true;
+                        }
+                    }
+                }
+            }
+            passes++;
         }
     }
 
