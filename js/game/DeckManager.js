@@ -16,10 +16,11 @@ export class DeckManager {
         // Fill the deck, repeating projects if necessary
         while (deck.length < deckSize) {
             const project = availableProjects[deck.length % availableProjects.length];
-            // Create a *new* GameCard instance for each card in the deck
+            // Create a *new* GameCard instance for each card in the deck.
+            // The GameCard constructor now assigns a unique instanceId.
             deck.push(new GameCard(project));
         }
-        console.log(`Deck created with ${deck.length} cards.`);
+        console.log(`Deck created with ${deck.length} cards. First card instanceId: ${deck[0]?.instanceId}`);
         return deck;
     }
 

@@ -4,7 +4,8 @@ import { applyOnDamagedEffects } from './mechanics/abilities.js'; // Import the 
 export class GameCard {
     constructor(project) {
         this.project = project;
-        this.id = project.id;
+        this.projectId = project.id; // Keep original project ID for reference
+        this.instanceId = crypto.randomUUID(); // Unique ID for this specific card instance
         this.tags = project.tags || [];
         this.category = project.category;
 
@@ -68,7 +69,7 @@ export class GameCard {
         if (this.isDestroyed()) return true; // Already destroyed, cannot take more damage
 
         if (this.hasShield) {
-            console.log(`${this.project.title} Shield absorbed ${amount} damage.`);
+            console.log(`${this.project.title} (${this.instanceId}) Shield absorbed ${amount} damage.`);
             this.loseShield();
             // Need access to UIManager, maybe pass it? Or rely on caller to update UI.
             // Let's rely on the caller (CombatResolver, Effects) to update UI after calling takeDamage.
@@ -76,15 +77,15 @@ export class GameCard {
         }
 
         this.health -= amount;
-        console.log(`${this.project.title} took ${amount} damage. Health: ${this.health}/${this.maxHealth}`);
+        console.log(`${this.project.title} (${this.instanceId}) took ${amount} damage. Health: ${this.health}/${this.maxHealth}`);
 
         if (this.isDestroyed()) {
-             console.log(`${this.project.title} was destroyed.`);
+             console.log(`${this.project.title} (${this.instanceId}) was destroyed.`);
              this.health = 0; // Ensure health doesn't go below 0 visually
             return true; // Destroyed
         } else {
             // Survived damage, trigger OnDamaged effects
-            console.log(`${this.project.title} was damaged but survived.`);
+            console.log(`${this.project.title} (${this.instanceId}) was damaged but survived.`);
             if (gameEngine?.uiManager) { // Check if engine and uiManager are available
                  // Use Promise.resolve to handle async effect without blocking takeDamage return
                  Promise.resolve(applyOnDamagedEffects(this, gameEngine, gameEngine.uiManager));
@@ -98,7 +99,7 @@ export class GameCard {
     heal(amount) {
         if (amount <= 0 || this.isDestroyed()) return; // Cannot heal if destroyed
         this.health = Math.min(this.health + amount, this.maxHealth);
-        console.log(`${this.project.title} healed for ${amount}. Health: ${this.health}/${this.maxHealth}`);
+        console.log(`${this.project.title} (${this.instanceId}) healed for ${amount}. Health: ${this.health}/${this.maxHealth}`);
     }
 
     buff(powerIncrease, healthIncrease) {
@@ -115,7 +116,7 @@ export class GameCard {
         // Recalculate current power and max health based on new base stats + auras
         this.recalculateStats();
 
-        console.log(`${this.project.title} buffed by +${powerIncrease}/+${healthIncrease}. Base: ${this.basePower}/${this.baseHealth}, Current: ${this.power}/${this.health}/${this.maxHealth}`);
+        console.log(`${this.project.title} (${this.instanceId}) buffed by +${powerIncrease}/+${healthIncrease}. Base: ${this.basePower}/${this.baseHealth}, Current: ${this.power}/${this.health}/${this.maxHealth}`);
     }
 
     applyAuraBuffs(powerBonus, healthBonus) {
@@ -163,7 +164,7 @@ export class GameCard {
     // Called when the card performs an attack action during combat
     attack() {
         if (this.isStealthed) {
-            console.log(`${this.project.title} lost Stealth by attacking.`);
+            console.log(`${this.project.title} (${this.instanceId}) lost Stealth by attacking.`);
             this.loseStealth();
         }
         // This card cannot attack again this combat phase
@@ -174,28 +175,28 @@ export class GameCard {
     gainShield() {
         if (!this.hasShield) {
             this.hasShield = true;
-            console.log(`${this.project.title} gained Shield.`);
+            console.log(`${this.project.title} (${this.instanceId}) gained Shield.`);
         }
     }
 
     loseShield() {
         if (this.hasShield) {
             this.hasShield = false;
-            console.log(`${this.project.title} lost Shield.`);
+            console.log(`${this.project.title} (${this.instanceId}) lost Shield.`);
         }
     }
 
     gainStealth() {
         if (!this.isStealthed) {
             this.isStealthed = true;
-            console.log(`${this.project.title} gained Stealth.`);
+            console.log(`${this.project.title} (${this.instanceId}) gained Stealth.`);
         }
     }
 
     loseStealth() {
         if (this.isStealthed) {
             this.isStealthed = false;
-            console.log(`${this.project.title} lost Stealth.`);
+            console.log(`${this.project.title} (${this.instanceId}) lost Stealth.`);
         }
     }
 
@@ -215,7 +216,9 @@ export class GameCard {
     }
 
     clone() {
-        const clone = new GameCard(this.project);
+        // IMPORTANT: Clone should create a NEW instance with a NEW instanceId
+        const clone = new GameCard(this.project); // This assigns a new instanceId in constructor
+        // Copy current state, not just base state
         clone.basePower = this.basePower;
         clone.baseHealth = this.baseHealth;
         clone.cost = this.cost;
@@ -227,7 +230,7 @@ export class GameCard {
         clone.hasShield = this.hasShield;
         clone.isStealthed = this.isStealthed;
         clone.canAttack = this.canAttack;
-        clone.abilityText = this.abilityText; // Clone ability text too
+        clone.abilityText = this.abilityText;
         return clone;
     }
 }

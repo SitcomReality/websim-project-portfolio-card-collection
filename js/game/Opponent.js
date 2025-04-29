@@ -44,7 +44,7 @@ export class Opponent {
     drawCard(isInitialDraw = false) {
         const drawnCard = this.deckManager.drawCard(this.hand, this.deck, this.discardPile, CONFIG.GAME.MAX_HAND_CARDS);
         if (drawnCard) {
-            console.log("Opponent drew a card.");
+            console.log(`Opponent drew a card (${drawnCard.instanceId}).`);
             return true;
         }
 
@@ -89,13 +89,13 @@ export class Opponent {
 
     /**
      * Attempts to play a card from the opponent's hand. Handles validation, state changes, and effect triggers.
-     * @param {string} cardId - The ID of the card to play.
+     * @param {string} cardInstanceId - The Instance ID of the card to play.
      * @returns {Promise<boolean>} True if the card was successfully played, false otherwise.
      */
-    async playCard(cardId) {
-         const cardIndex = this.hand.findIndex(c => c.id === cardId);
+    async playCard(cardInstanceId) {
+         const cardIndex = this.hand.findIndex(c => c.instanceId === cardInstanceId);
          if (cardIndex === -1) {
-             console.error(`Opponent card with ID ${cardId} not found in hand.`);
+             console.error(`Opponent card with Instance ID ${cardInstanceId} not found in hand.`);
              return false; // Card not found
          }
 

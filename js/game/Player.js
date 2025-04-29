@@ -44,7 +44,7 @@ export class Player {
     drawCard(isInitialDraw = false) { // Add flag to prevent fatigue on initial draw
         const drawnCard = this.deckManager.drawCard(this.hand, this.deck, this.discardPile, CONFIG.GAME.MAX_HAND_CARDS);
         if (drawnCard) {
-            console.log(`Player drew: ${drawnCard.project.title}`);
+            console.log(`Player drew: ${drawnCard.project.title} (${drawnCard.instanceId})`);
             return true;
         }
 
@@ -73,10 +73,11 @@ export class Player {
         return false; // Should not be reached, but safety net
     }
 
-    playCard(cardId, gameState, opponent) { 
-        const cardIndex = this.hand.findIndex(c => c.id === cardId);
+    playCard(cardInstanceId, gameState, opponent) {
+        const cardIndex = this.hand.findIndex(c => c.instanceId === cardInstanceId);
         if (cardIndex === -1) {
-            console.error(`Player card with ID ${cardId} not found in hand.`);
+            console.error(`Player card with Instance ID ${cardInstanceId} not found in hand.`);
+            this.uiManager?.showToast("Error: Card not found in hand!", "error");
             return false;
         }
 
@@ -84,7 +85,7 @@ export class Player {
 
         if (!cardToPlay.canBePlayed(this.patience)) {
             console.log(`Cannot play ${cardToPlay.project.title}, costs ${cardToPlay.cost}, have ${this.patience} Patience.`);
-            this.uiManager?.animateCardCannotPlay(cardToPlay.id);
+            this.uiManager?.animateCardCannotPlay(cardToPlay.instanceId); // Use instanceId for animation
             this.uiManager?.showToast(`Not enough Patience (${cardToPlay.cost} required)`, "warning");
             return false;
         }
@@ -98,15 +99,16 @@ export class Player {
         const playedCard = this.hand.splice(cardIndex, 1)[0];
 
         this.patience -= playedCard.cost;
-        console.log(`Player played ${playedCard.project.title}. Patience left: ${this.patience}`);
+        console.log(`Player played ${playedCard.project.title} (${playedCard.instanceId}). Patience left: ${this.patience}`);
 
         this.board.push(playedCard);
-        playedCard.canAttack = false; 
+        playedCard.canAttack = false;
 
-        applyOnPlayEffects(playedCard, this.board, opponent.board, gameState, true, this.uiManager, this.gameEngine);
+        // Pass playerBoard, opponentBoard, gameState, isPlayerPlaying=true, uiManager, gameEngine
+        applyOnPlayEffects(playedCard, this.board, opponent.getBoard(), gameState, true, this.uiManager, this.gameEngine);
 
         applyAuraEffects(this.board, this.uiManager);
-        applyAuraEffects(opponent.board, this.uiManager);
+        applyAuraEffects(opponent.getBoard(), this.uiManager);
 
         return true;
     }
@@ -139,7 +141,7 @@ export class Player {
 
     healSanity(amount) {
         if (amount <= 0) return;
-        this.sanity = Math.min(this.sanity + amount, CONFIG.GAME.STARTING_SANITY); 
+        this.sanity = Math.min(this.sanity + amount, CONFIG.GAME.STARTING_SANITY);
         console.log(`Player healed ${amount} sanity. Sanity: ${this.sanity}`);
     }
 
