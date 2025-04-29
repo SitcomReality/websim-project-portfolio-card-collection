@@ -10,100 +10,139 @@ export class CombatResolver {
     }
 
     async resolveCombat() {
-        const playerBoard = this.gameEngine.getPlayerState().board;
-        const opponentBoard = this.gameEngine.getOpponentState().board;
         this.combatSafetyCounter = 0; // Reset counter for each combat phase
-
         console.log("--- Combat Phase Start ---");
         await this.uiManager?.showCombatStart?.();
         await this.uiManager?.delay(300);
 
-        // 1. Determine if combat happens and who attacks first
-        let currentPlayerAttacks;
+        let playerBoard = this.gameEngine.getPlayerState().board;
+        let opponentBoard = this.gameEngine.getOpponentState().board;
+
+        // --- Board vs Board Combat ---
         let combatOccurs = playerBoard.length > 0 && opponentBoard.length > 0;
-        let directAttackPhase = null; // 'player', 'opponent', or null
-
         if (combatOccurs) {
-            currentPlayerAttacks = playerBoard.length >= opponentBoard.length;
-            if (playerBoard.length === opponentBoard.length) {
-                currentPlayerAttacks = Math.random() < 0.5;
-            }
-            console.log(`Board Combat starts. ${currentPlayerAttacks ? 'Player' : 'Opponent'} attacks first.`);
-        } else if (playerBoard.length > 0) {
-            directAttackPhase = 'player';
-            console.log("Player attacks directly.");
-        } else if (opponentBoard.length > 0) {
-            directAttackPhase = 'opponent';
-            console.log("Opponent attacks directly.");
-        } else {
-            console.log("Both boards empty. Combat phase skipped.");
-            await this.uiManager?.showCombatEnd?.();
-            return; // End combat phase early
-        }
+            // Determine who attacks first (more cards or random if tied)
+             let currentPlayerAttacks;
+             if (playerBoard.length !== opponentBoard.length) {
+                 currentPlayerAttacks = playerBoard.length > opponentBoard.length;
+             } else {
+                 currentPlayerAttacks = Math.random() < 0.5;
+             }
+             console.log(`Board Combat starts. ${currentPlayerAttacks ? 'Player' : 'Opponent'} attacks first.`);
 
-        // 2. Attack Loop (only if combatOccurs)
-        let combatRound = 1;
-        while (combatOccurs) {
-            if (this.combatSafetyCounter++ > this.MAX_COMBAT_ITERATIONS) {
-                console.error("Combat safety limit reached! Aborting combat phase.");
-                break; // Prevent potential infinite loops
-            }
-            console.log(`--- Combat Round ${combatRound} ---`);
-            const attackingBoard = currentPlayerAttacks ? playerBoard : opponentBoard;
-            const defendingBoard = currentPlayerAttacks ? opponentBoard : playerBoard;
-            const attackerName = currentPlayerAttacks ? 'Player' : 'Opponent';
 
-            // Perform one attack turn
-            await this.performAttackTurn(attackingBoard, defendingBoard, attackerName);
+            let combatRound = 1;
+            let attackerCouldAct, defenderCouldAct; // Track if sides can attack
 
-            // Cleanup *both* boards after the attack resolves (handles retaliation deaths)
-            // Pass the *other* board for potential deathrattle targets
-            console.log("Cleaning up Player board...");
-            await this.cleanupBoard(playerBoard, opponentBoard);
-            console.log("Cleaning up Opponent board...");
-            await this.cleanupBoard(opponentBoard, playerBoard);
+            do {
+                if (this.combatSafetyCounter++ > this.MAX_COMBAT_ITERATIONS) {
+                    console.error("Combat safety limit reached! Aborting combat phase.");
+                    break;
+                }
 
-            // Check if combat should continue
-            if (playerBoard.length === 0 || opponentBoard.length === 0) {
-                console.log("One side cleared, ending board combat loop.");
-                combatOccurs = false; // Stop the loop
-                // Determine direct attack phase based on remaining cards
-                if (playerBoard.length > 0) directAttackPhase = 'player';
-                else if (opponentBoard.length > 0) directAttackPhase = 'opponent';
-            } else {
-                // Swap attacker for next turn
+                // Refresh board states in case cleanup removed cards
+                playerBoard = this.gameEngine.getPlayerState().board;
+                opponentBoard = this.gameEngine.getOpponentState().board;
+
+                // Check if combat should continue
+                if (playerBoard.length === 0 || opponentBoard.length === 0) {
+                     console.log("One side cleared during combat loop.");
+                     combatOccurs = false;
+                     break;
+                }
+
+                const attackingBoard = currentPlayerAttacks ? playerBoard : opponentBoard;
+                const defendingBoard = currentPlayerAttacks ? opponentBoard : playerBoard;
+                const attackerName = currentPlayerAttacks ? 'Player' : 'Opponent';
+
+                console.log(`--- Combat Round ${combatRound} (${attackerName} attacks) ---`);
+
+                // Perform one attack turn, check if any attack was possible
+                const attackPerformed = await this.performAttackTurn(attackingBoard, defendingBoard, attackerName);
+
+                // Update board state after potential attacks and damage
+                playerBoard = this.gameEngine.getPlayerState().board;
+                opponentBoard = this.gameEngine.getOpponentState().board;
+
+                // Cleanup *both* boards after the attack resolves (handles retaliation deaths)
+                console.log("Cleaning up Player board...");
+                await this.cleanupBoard(playerBoard, opponentBoard);
+                console.log("Cleaning up Opponent board...");
+                await this.cleanupBoard(opponentBoard, playerBoard);
+
+                 // Refresh board states *again* after cleanup
+                playerBoard = this.gameEngine.getPlayerState().board;
+                opponentBoard = this.gameEngine.getOpponentState().board;
+
+                // Check if combat should end (empty boards or no one can attack)
+                if (playerBoard.length === 0 || opponentBoard.length === 0) {
+                     console.log("One side cleared after cleanup.");
+                     combatOccurs = false;
+                     break;
+                }
+
+                // Check if *anyone* can still attack on *either* side
+                attackerCouldAct = playerBoard.some(c => c.canAttack && c.power > 0);
+                defenderCouldAct = opponentBoard.some(c => c.canAttack && c.power > 0);
+
+                if (!attackerCouldAct && !defenderCouldAct) {
+                     console.log("No cards on either side can attack. Ending board combat.");
+                     combatOccurs = false;
+                     break;
+                }
+
+                // Swap attacker for next iteration
                 currentPlayerAttacks = !currentPlayerAttacks;
                 combatRound++;
                 await this.uiManager?.delay(400); // Pause between attack turns
-            }
+
+            } while (combatOccurs); // Loop while boards have cards and someone can potentially act
+
+            console.log("Board combat loop finished.");
+        } else {
+            console.log("Skipping board combat (one or both sides empty initially).")
         }
 
-        console.log("Board combat loop finished.");
 
-        // 3. Direct Attack Phase (if applicable)
-        if (directAttackPhase === 'player') {
+        // --- Direct Attack Phase ---
+        // Refresh final board states after all board combat and cleanup
+        playerBoard = this.gameEngine.getPlayerState().board;
+        opponentBoard = this.gameEngine.getOpponentState().board;
+
+        if (playerBoard.length > 0 && opponentBoard.length === 0) {
             console.log("Player performs direct attack.");
             await this.performDirectAttack(playerBoard, false); // Player attacks opponent (score)
-        } else if (directAttackPhase === 'opponent') {
+        } else if (opponentBoard.length > 0 && playerBoard.length === 0) {
             console.log("Opponent performs direct attack.");
             await this.performDirectAttack(opponentBoard, true); // Opponent attacks player (sanity)
-            // Check if player was defeated by direct attack
-            if (this.gameEngine.player.isDefeated()) {
-                console.log("Player defeated by direct attack!");
-                this.gameEngine.gameState.setGameOver(false); // Player lost
-            }
+        } else if (playerBoard.length > 0 && opponentBoard.length > 0) {
+            console.log("Direct attack skipped: Both sides still have cards after board combat.");
+        } else {
+            console.log("Direct attack skipped: Both boards empty.");
         }
 
         console.log("--- Combat Phase End ---");
         await this.uiManager?.showCombatEnd?.();
+
+        // Check game over AFTER combat and potential direct attacks
+        if (this.gameEngine.player.isDefeated()) {
+            console.log("Player defeated after combat phase!");
+            this.gameEngine.gameState.setGameOver(false); // Player lost
+             this.turnManager?.handleGameOver(); // Ensure game over is handled if triggered here
+        }
     }
 
+    /**
+     * Executes one side's attack turn during board combat.
+     * Finds one valid attacker and one valid defender and performs the attack.
+     * Returns true if an attack was made, false otherwise.
+     */
     async performAttackTurn(attackingBoard, defendingBoard, attackerName) {
         // Select attacker (must be able to attack and have > 0 power)
         const possibleAttackers = attackingBoard.filter(c => c.canAttack && c.power > 0);
         if (possibleAttackers.length === 0) {
-            console.log(`${attackerName} has no cards ready to attack.`);
-            return;
+            console.log(`${attackerName} has no cards ready to attack this turn.`);
+            return false; // No attack performed
         }
         // Simple random attacker
         const attacker = possibleAttackers[Math.floor(Math.random() * possibleAttackers.length)];
@@ -114,7 +153,7 @@ export class CombatResolver {
             console.log(`${attackerName}'s opponent has no valid targets (all stealthed?). ${attacker.project.title} cannot attack.`);
             attacker.attack(); // Still consumes the attack action (loses stealth, sets canAttack=false)
             this.uiManager?.updateCardStats?.(attacker);
-            return;
+            return false; // No attack performed
         }
         // Simple random defender
         const defender = possibleDefenders[Math.floor(Math.random() * possibleDefenders.length)];
@@ -125,52 +164,54 @@ export class CombatResolver {
 
         // Calculate damage
         const damageToDefender = attacker.power;
-        // Retaliation damage only if defender survives the initial hit & has power
-        const damageToAttacker = defender.power > 0 ? defender.power : 0;
+        const damageToAttacker = defender.power > 0 ? defender.power : 0; // Retaliation only if defender has power
 
         // Apply damage to defender
         console.log(`Defender ${defender.project.title} takes ${damageToDefender} damage.`);
-        defender.takeDamage(damageToDefender);
+        const defenderDestroyed = defender.takeDamage(damageToDefender, this.gameEngine); // Pass engine for OnDamaged
         this.uiManager?.updateCardStats?.(defender); // Update defender UI immediately
 
-        // Apply retaliation damage to attacker
-        if (damageToAttacker > 0 && !defender.isDestroyed()) {
+        // Apply retaliation damage to attacker only if defender survived and has power
+        if (damageToAttacker > 0 && !defenderDestroyed) {
             console.log(`Attacker ${attacker.project.title} takes ${damageToAttacker} retaliation damage.`);
-            attacker.takeDamage(damageToAttacker);
+            attacker.takeDamage(damageToAttacker, this.gameEngine); // Pass engine for OnDamaged
             this.uiManager?.updateCardStats?.(attacker); // Update attacker UI
-        } else if (damageToAttacker > 0) {
-            console.log(`Attacker ${attacker.project.title} takes no retaliation damage because defender was destroyed or had 0 power.`);
+        } else {
+            console.log(`Attacker ${attacker.project.title} takes no retaliation damage.`);
         }
 
-        // Mark attacker as having acted (loses stealth, cannot attack again this *combat phase*)
-        // Note: `resetTurn` at the *start* of a player/opponent turn re-enables attacking.
+        // Mark attacker as having acted this turn (loses stealth, cannot attack again this *combat phase*)
         attacker.attack();
         this.uiManager?.updateCardStats?.(attacker); // Update attacker UI (e.g., remove can-attack indicator)
+
+        return true; // An attack was made
     }
 
     /**
      * Removes destroyed cards from a board and triggers their death effects.
      * Recursively calls itself to handle chain reactions, with a safety break.
      * @param {GameCard[]} boardToCheck - The board to clean up.
-     * @param {GameCard[]} otherBoard - The opposing board (for deathrattle targeting).
+     * @param {GameCard[]} otherBoard - The opposing board (for deathrattle targeting). Needs to be the *live* reference.
      */
-    async cleanupBoard(boardToCheck, otherBoard) {
+    async cleanupBoard(boardToCheck, otherBoard) { // otherBoard should be the live reference
         if (this.combatSafetyCounter++ > this.MAX_COMBAT_ITERATIONS) {
             console.error("Combat cleanup safety limit reached! Aborting cleanup.");
             return;
         }
 
         const destroyedCardsThisPass = [];
-        const ownerName = boardToCheck === this.gameEngine.getPlayerState().board ? "Player" : "Opponent";
         let boardChanged = false;
 
-        // Iterate backwards for safe removal
+        // Determine owner name based on the *reference* passed
+        const isPlayerBoard = boardToCheck === this.gameEngine.player.board; // Check reference equality
+        const ownerName = isPlayerBoard ? "Player" : "Opponent";
+
+        // Iterate backwards for safe removal *from the live board reference*
         for (let i = boardToCheck.length - 1; i >= 0; i--) {
             const card = boardToCheck[i];
             if (card.isDestroyed()) {
                 console.log(`${ownerName}'s ${card.project.title} was destroyed.`);
-                // Don't animate here, do it after collecting all destroyed cards for this pass
-                const destroyedCard = boardToCheck.splice(i, 1)[0]; // Remove from logical board *before* triggering effects
+                const destroyedCard = boardToCheck.splice(i, 1)[0]; // Remove from logical board
                 destroyedCardsThisPass.push(destroyedCard);
                 boardChanged = true;
             }
@@ -179,63 +220,70 @@ export class CombatResolver {
         // Animate and unregister all destroyed cards together
         for (const deadCard of destroyedCardsThisPass) {
             await this.uiManager?.animateCardDestroyed?.(deadCard);
-            this.uiManager?.unregisterCardElement?.(deadCard.id); // Let UIManager handle DOM removal
+            this.uiManager?.unregisterCardElement?.(deadCard.id);
         }
 
         // Trigger death effects AFTER removing and animating
         if (destroyedCardsThisPass.length > 0) {
-            console.log(`Processing ${destroyedCardsThisPass.length} deathrattle(s) for ${ownerName}...`);
+             // Get the *current* state of the other board for targeting
+            const currentOtherBoardState = isPlayerBoard ? this.gameEngine.opponent.board : this.gameEngine.player.board;
+            console.log(`Processing ${destroyedCardsThisPass.length} deathrattle(s) for ${ownerName}... Targeting ${isPlayerBoard ? "Opponent" : "Player"}'s board.`);
+
             for (const deadCard of destroyedCardsThisPass) {
-                // Pass the *current* state of the other board
-                await applyOnDeathEffects(deadCard, otherBoard, this.gameEngine, this.uiManager);
+                await applyOnDeathEffects(deadCard, currentOtherBoardState, this.gameEngine, this.uiManager);
                 await this.uiManager?.delay(200); // Small delay for effect clarity
             }
 
             // After death effects, check BOTH boards again for newly destroyed cards (chain reaction)
+            // Pass the correct live references for the recursive calls
+            const playerBoardLive = this.gameEngine.player.board;
+            const opponentBoardLive = this.gameEngine.opponent.board;
             console.log("Checking for chain reactions after deathrattles...");
-            await this.cleanupBoard(boardToCheck, otherBoard); // Check self again
-            await this.cleanupBoard(otherBoard, boardToCheck); // Check opponent
+            await this.cleanupBoard(playerBoardLive, opponentBoardLive); // Check player board
+            await this.cleanupBoard(opponentBoardLive, playerBoardLive); // Check opponent board
         }
 
         // Re-apply auras only if the board state actually changed in this cleanup pass
         if (boardChanged) {
             console.log("Re-applying auras after card destruction/cleanup...");
-            applyAuraEffects(this.gameEngine.getPlayerState().board, this.uiManager);
-            applyAuraEffects(this.gameEngine.getOpponentState().board, this.uiManager);
+            applyAuraEffects(this.gameEngine.player.board, this.uiManager);
+            applyAuraEffects(this.gameEngine.opponent.board, this.uiManager);
         }
     }
 
+    /**
+     * Handles the phase where one side attacks the opponent directly.
+     * @param {GameCard[]} attackingBoard - The board of the attacker.
+     * @param {boolean} isOpponentAttacking - True if the opponent is attacking the player.
+     */
     async performDirectAttack(attackingBoard, isOpponentAttacking) {
         if (this.gameEngine.isGameOver()) return; // Don't attack if game ended mid-combat
 
         let totalDamage = 0;
-        const validAttackers = attackingBoard.filter(card => card.power > 0);
-
-        if (validAttackers.length === 0) {
-            console.log("Direct attack phase: No cards with power > 0.");
-            return;
-        }
-
-        validAttackers.forEach(card => {
+        // Sum power of ALL cards currently on the board for the direct attack
+        attackingBoard.forEach(card => {
             totalDamage += card.power;
         });
 
-        if (totalDamage <= 0) return;
+        if (totalDamage <= 0) {
+             console.log("Direct attack phase: Total attack power is 0.");
+             return;
+        }
 
-        await this.uiManager?.animateDirectAttack?.(validAttackers, isOpponentAttacking);
+        await this.uiManager?.animateDirectAttack?.(attackingBoard, isOpponentAttacking);
 
         if (isOpponentAttacking) {
             console.log(`Opponent deals ${totalDamage} direct damage to Player.`);
-            const playerDefeated = this.gameEngine.player.takeDamage(totalDamage);
+            this.gameEngine.player.takeDamage(totalDamage); // Damage player sanity
             this.uiManager?.updatePlayerResources( // Update UI immediately
                 this.gameEngine.player.getSanity(),
                 this.gameEngine.player.getPatience(),
                 this.gameEngine.player.getMaxPatience(),
                 this.gameEngine.player.getScore()
             );
-            // Game over check is handled by the TurnManager after combat resolves
+            // Game over check is handled by the main resolveCombat function after this resolves
         } else {
-            console.log(`Player deals ${totalDamage} direct damage to Opponent.`);
+            console.log(`Player deals ${totalDamage} direct damage to Opponent, gaining Score.`);
             this.gameEngine.player.addScore(totalDamage); // Add to player score
             this.uiManager?.updatePlayerResources( // Update UI immediately
                 this.gameEngine.player.getSanity(),
@@ -243,8 +291,8 @@ export class CombatResolver {
                 this.gameEngine.player.getMaxPatience(),
                 this.gameEngine.player.getScore()
             );
-            // Opponent defeat condition could be added here if needed
+            // Opponent defeat condition could be added here if needed (e.g., based on score)
         }
-        await this.uiManager?.delay(200); // Short pause after direct attack resolution
+        await this.uiManager?.delay(300); // Short pause after direct attack resolution
     }
 }
