@@ -29,6 +29,8 @@ export class UIManager {
 
         this.cardElements = new Map();
         this.toastContainer = this.createToastContainer();
+        this.lastPatience = null; // Track last known patience value
+        this.lastScore = null; // Track last known score value
     }
 
     // --- UTILITY ---
@@ -81,8 +83,8 @@ export class UIManager {
 
     // --- UI UPDATE METHODS ---
     updatePlayerResources(sanity, patience, maxPatience, score) {
+        // Sanity Update
         if (this.sanityElement) {
-            // Add visual cue for sanity change (e.g., flash red if decreased)
             const oldSanity = parseInt(this.sanityElement.textContent);
             if (!isNaN(oldSanity) && sanity < oldSanity) {
                 this.sanityElement.classList.add('value-decreased');
@@ -93,9 +95,27 @@ export class UIManager {
             }
             this.sanityElement.textContent = sanity;
         }
-        if (this.patienceElement) this.patienceElement.textContent = patience;
+
+        // Patience Update
+        if (this.patienceElement) {
+            if (this.lastPatience !== null && patience > this.lastPatience) {
+                 this.patienceElement.classList.add('value-increased');
+                 setTimeout(() => this.patienceElement.classList.remove('value-increased'), 600);
+            }
+            this.patienceElement.textContent = patience;
+        }
         if (this.patienceMaxElement) this.patienceMaxElement.textContent = maxPatience;
-        if (this.scoreElement) this.scoreElement.textContent = score;
+        this.lastPatience = patience; // Store current value for next comparison
+
+        // Score Update
+        if (this.scoreElement) {
+            if (this.lastScore !== null && score > this.lastScore) {
+                this.scoreElement.classList.add('value-increased');
+                setTimeout(() => this.scoreElement.classList.remove('value-increased'), 600);
+            }
+            this.scoreElement.textContent = score;
+            this.lastScore = score; // Store current value for next comparison
+        }
     }
 
     // --- ANIMATION METHODS ---

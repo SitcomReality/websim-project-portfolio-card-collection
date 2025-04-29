@@ -12,8 +12,10 @@ export class Player {
         this.board = [];
         this.discardPile = [];
         this.sanity = CONFIG.GAME.STARTING_SANITY;
-        this.patience = CONFIG.GAME.STARTING_PATIENCE;
+        // Initial maxPatience starts at the starting patience value
         this.maxPatience = CONFIG.GAME.STARTING_PATIENCE;
+        // Initial patience is filled to the starting max
+        this.patience = this.maxPatience;
         this.score = 0;
         this.fatigueCounter = 1; // Start fatigue at 1
     }
@@ -25,8 +27,10 @@ export class Player {
         this.board = [];
         this.discardPile = [];
         this.sanity = CONFIG.GAME.STARTING_SANITY;
-        this.patience = CONFIG.GAME.STARTING_PATIENCE;
+        // Reset maxPatience to the STARTING value
         this.maxPatience = CONFIG.GAME.STARTING_PATIENCE;
+        // Fill current patience to the initial max
+        this.patience = this.maxPatience;
         this.score = 0;
         this.fatigueCounter = 1; // Reset fatigue counter on init
         this.drawStartingHand();
@@ -114,9 +118,11 @@ export class Player {
     }
 
     startTurn() {
-        this.maxPatience = Math.min(this.maxPatience + CONFIG.GAME.PATIENCE_PER_TURN, CONFIG.GAME.MAX_PATIENCE);
+        // Increment max patience, capped at the game's max
+        this.maxPatience = Math.min(this.maxPatience + 1, CONFIG.GAME.MAX_PATIENCE);
+        // Fill current patience to the new max
         this.patience = this.maxPatience;
-        console.log(`Player Turn Start. Patience: ${this.patience}/${this.maxPatience}`);
+        console.log(`Player Turn Start. Max Patience increased to ${this.maxPatience}. Patience refilled to ${this.patience}.`);
 
         this.drawCard(); // Fatigue check is handled inside drawCard
 

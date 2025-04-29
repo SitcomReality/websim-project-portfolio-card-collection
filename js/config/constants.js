@@ -12,13 +12,13 @@ export const CONFIG = {
     // Game mechanics
     GAME: {
         STARTING_SANITY: 30,
-        STARTING_PATIENCE: 1,
-        MAX_PATIENCE: 10,
+        STARTING_PATIENCE: 3,
+        MAX_PATIENCE: 7,
         PATIENCE_PER_TURN: 1,
         MAX_BOARD_CARDS: 7,
         MAX_HAND_CARDS: 10,
         STARTING_DECK_SIZE: 30,
-        STARTING_HAND_SIZE: 4, 
+        STARTING_HAND_SIZE: 4,
     },
 
     // Categories

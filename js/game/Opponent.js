@@ -7,16 +7,16 @@ export class Opponent {
         this.deckManager = deckManager;
         this.uiManager = uiManager;
         this.gameEngine = gameEngine;
-        // Pass 'this' (the opponent instance) to the AI if it needs to call methods back directly?
-        // Or rely on gameEngine reference. Let's stick with gameEngine reference for now.
         this.opponentAI = new OpponentAI(this.gameEngine, this.uiManager);
 
         this.deck = [];
         this.hand = [];
         this.board = [];
         this.discardPile = [];
-        this.patience = CONFIG.GAME.STARTING_PATIENCE;
+        // Initial maxPatience starts at the starting patience value
         this.maxPatience = CONFIG.GAME.STARTING_PATIENCE;
+        // Initial patience is filled to the starting max
+        this.patience = this.maxPatience;
         this.fatigueCounter = 1;
     }
 
@@ -26,8 +26,10 @@ export class Opponent {
         this.hand = [];
         this.board = [];
         this.discardPile = [];
-        this.patience = CONFIG.GAME.STARTING_PATIENCE;
+        // Reset maxPatience to the STARTING value
         this.maxPatience = CONFIG.GAME.STARTING_PATIENCE;
+        // Fill current patience to the initial max
+        this.patience = this.maxPatience;
         this.fatigueCounter = 1;
         this.drawStartingHand();
         console.log("Opponent initialized.");
@@ -73,9 +75,12 @@ export class Opponent {
     }
 
     startTurn() {
-        this.maxPatience = Math.min(this.maxPatience + CONFIG.GAME.PATIENCE_PER_TURN, CONFIG.GAME.MAX_PATIENCE);
+        // Increment max patience, capped at the game's max
+        this.maxPatience = Math.min(this.maxPatience + 1, CONFIG.GAME.MAX_PATIENCE);
+        // Fill current patience to the new max
         this.patience = this.maxPatience;
-        console.log(`Opponent Turn Start. Patience: ${this.patience}/${this.maxPatience}`);
+        console.log(`Opponent Turn Start. Max Patience increased to ${this.maxPatience}. Patience refilled to ${this.patience}.`);
+
         this.drawCard(); // Draw a card at the start of the turn
         this.resetTurnState();
         // UI update will happen via TurnManager or GameplayUpdater
