@@ -9,7 +9,12 @@ export class AttackHandler {
 
     /** Filters a board for cards that can currently attack */
     getValidAttackers(board) {
-        return board.filter(c => c.power > 0 && c.canAttack);
+        // Make sure board is an array before filtering
+        if (!Array.isArray(board)) {
+             console.error("getValidAttackers received non-array:", board);
+             return [];
+        }
+        return board.filter(c => c && c.power > 0 && c.canAttack);
     }
 
     /**
@@ -29,15 +34,22 @@ export class AttackHandler {
         const attacker = possibleAttackers[Math.floor(Math.random() * possibleAttackers.length)];
 
         // Select defender (cannot be stealthed)
-        const possibleDefenders = defendingBoard.filter(c => !c.isStealthed);
+        const possibleDefenders = defendingBoard.filter(c => c && !c.isStealthed); // Add null check for card
         if (possibleDefenders.length === 0) {
-            console.log(`${attackerName}'s opponent has no valid targets (all stealthed?). ${attacker.project.title} cannot attack.`);
-            attacker.attack(); // Still consumes the attack action (loses stealth, sets canAttack=false)
-            this.uiManager?.updateCardStats?.(attacker);
+            console.log(`${attackerName}'s opponent has no valid targets (all stealthed?). ${attacker?.project?.title || 'Attacker'} cannot attack.`);
+            if (attacker) {
+                attacker.attack(); // Still consumes the attack action (loses stealth, sets canAttack=false)
+                this.uiManager?.updateCardStats?.(attacker);
+            }
             return; // Cannot attack
         }
         // Simple random defender - CAN BE IMPROVED LATER (e.g., prioritize threats, AI choice)
         const defender = possibleDefenders[Math.floor(Math.random() * possibleDefenders.length)];
+
+        if (!attacker || !defender) {
+            console.error("AttackHandler: Attacker or Defender selection resulted in null/undefined.", { attacker, defender });
+            return;
+        }
 
         console.log(`${attackerName}'s ${attacker.project.title} (${attacker.power}/${attacker.health}) attacks ${defender.project.title} (${defender.power}/${defender.health})`);
 
@@ -70,6 +82,6 @@ export class AttackHandler {
              console.log(`Attacker ${attacker.project.title} takes no retaliation damage because defender has 0 power.`);
         }
 
-        // Note: Actual destruction (removal from board, death effects) is handled by BoardCleanup after this.
+        // Note: Actual destruction (removal from board, death effects) is handled by BoardCleanup after this attack turn.
     }
 }

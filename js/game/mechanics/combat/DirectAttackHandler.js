@@ -9,27 +9,28 @@ export class DirectAttackHandler {
 
     /** Filters a board for cards that can currently attack */
     getValidAttackers(board) {
-        return board.filter(c => c.power > 0 && c.canAttack);
+        // Make sure board is an array before filtering
+        if (!Array.isArray(board)) {
+            console.error("getValidAttackers received non-array:", board);
+            return [];
+        }
+        return board.filter(c => c && c.power > 0 && c.canAttack);
     }
 
     /**
      * Determines if direct attacks should occur and executes them.
-     * @param {GameCard[]} finalPlayerAttackers - Player cards potentially ready to attack directly.
-     * @param {GameCard[]} finalOpponentAttackers - Opponent cards potentially ready to attack directly.
+     * @param {GameCard[]} currentPlayerBoard - Player board state after board combat.
+     * @param {GameCard[]} currentOpponentBoard - Opponent board state after board combat.
      */
-    async handleDirectAttacks(finalPlayerAttackers, finalOpponentAttackers) {
-        // Get current board state in case cleanup removed attackers just before this phase
-        const playerBoard = this.gameEngine.getPlayerState().board;
-        const opponentBoard = this.gameEngine.getOpponentState().board;
+    async handleDirectAttacks(currentPlayerBoard, currentOpponentBoard) {
+        // Re-validate attackers based on the final board state after combat loop/cleanup
+        const validPlayerAttackers = this.getValidAttackers(currentPlayerBoard);
+        const validOpponentAttackers = this.getValidAttackers(currentOpponentBoard);
 
-        // Re-validate attackers based on current board state
-        const validPlayerAttackers = this.getValidAttackers(playerBoard);
-        const validOpponentAttackers = this.getValidAttackers(opponentBoard);
-
-        if (validPlayerAttackers.length > 0 && opponentBoard.length === 0) {
+        if (validPlayerAttackers.length > 0 && currentOpponentBoard.length === 0) {
             console.log("Player has attackers, Opponent board is empty. Player attacks for Score.");
             await this.performDirectAttack(validPlayerAttackers, false); // Player attacks opponent (score)
-        } else if (validOpponentAttackers.length > 0 && playerBoard.length === 0) {
+        } else if (validOpponentAttackers.length > 0 && currentPlayerBoard.length === 0) {
             console.log("Opponent has attackers, Player board is empty. Opponent attacks Player (Sanity).");
             await this.performDirectAttack(validOpponentAttackers, true); // Opponent attacks player (sanity)
             // Game over check happens after resolveCombat returns in CombatResolver/TurnManager
@@ -37,7 +38,6 @@ export class DirectAttackHandler {
             console.log("No direct attack phase needed (either boards aren't empty or no valid attackers remain).");
         }
     }
-
 
     /**
      * Performs direct attack against player (Sanity) or opponent (Score).
@@ -50,11 +50,11 @@ export class DirectAttackHandler {
         let totalDamage = 0;
         const attackerName = isOpponentAttacking ? "Opponent" : "Player";
 
-        // Filter again for safety, though the calling logic should already do this
-        const validAttackers = cardsPerformingDirectAttack.filter(card => card.power > 0 && card.canAttack); // Ensure they can still attack
+        // Filter again for safety, ensuring cards are valid
+        const validAttackers = cardsPerformingDirectAttack.filter(card => card && card.power > 0 && card.canAttack);
 
         if (validAttackers.length === 0) {
-            console.log(`Direct attack phase (${attackerName}): No cards with power > 0 ready to attack.`);
+            console.log(`Direct attack phase (${attackerName}): No valid cards ready to attack.`);
             return;
         }
 
@@ -66,7 +66,6 @@ export class DirectAttackHandler {
             card.attack();
             this.uiManager?.updateCardStats(card);
         });
-
 
         if (totalDamage <= 0) {
             console.log(`Direct attack phase (${attackerName}): Total damage calculated is 0.`);
