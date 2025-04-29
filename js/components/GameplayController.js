@@ -71,7 +71,8 @@ export class GameplayController {
         // Update UI to reflect reset state (empty boards etc.)
         this.uiManager.gameplayUpdater();
         // Show the begin button again, hide in-game controls
-        this.updateGameControls(this.gameEngine.getGameState()); // This will handle button visibility
+        // Ensure the game state passed reflects the reset state
+        this.updateGameControls(this.gameEngine.getGameState());
         this.uiManager.showToast("New Game Ready!");
         // Hide game over overlay if it's visible
         const overlay = document.getElementById('game-over-overlay');
@@ -102,9 +103,9 @@ export class GameplayController {
         const isGameOver = gameState.gameOver;           // True if the game has ended
 
         // --- Visibility ---
-        // Show "Begin Game" ONLY if the game hasn't started yet.
-        // Otherwise, show the "Draw Card" and "End Turn" buttons.
-        if (!gameHasStarted) {
+        // Show "Begin Game" ONLY if the game hasn't started *or* if it's game over.
+        // Hide "Begin Game" and show "Draw/End" if the game has started *and* is not over.
+        if (!gameHasStarted || isGameOver) {
             this.beginButton.classList.remove('hidden');
             this.inGameControlsContainer.classList.add('hidden');
         } else {
@@ -117,6 +118,9 @@ export class GameplayController {
         const allowPlayerActions = gameHasStarted && !isGameOver && isPlayerTurn;
         this.drawButton.disabled = !allowPlayerActions;
         this.endTurnButton.disabled = !allowPlayerActions;
+
+        // "Begin Game" button should be disabled if game is over (restart handles new game)
+        this.beginButton.disabled = isGameOver;
 
         // "Restart Game" is always available.
         this.restartButton.disabled = false;
