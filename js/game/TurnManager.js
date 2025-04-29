@@ -1,5 +1,6 @@
-import { GameState } from './GameState.js';
-
+/**
+ * Manages the game turn sequence, including player actions, opponent AI, combat, and end-of-turn effects.
+ */
 export class TurnManager {
     constructor(gameState, player, opponent, uiManager, combatResolver) {
         this.gameState = gameState;
@@ -30,14 +31,28 @@ export class TurnManager {
         this.gameState.setPlayerTurn(false);
         this.uiManager?.updateGameControls?.(this.gameState); // Disable player controls
 
+        // --- Player End of Turn Effects ---
+        console.log("TurnManager: Triggering Player End of Turn effects...");
+        await this.player.triggerEndOfTurnEffects();
+        await this.cleanupAfterEffects("Player End of Turn");
+
+        // Check game over after player's end-of-turn effects (e.g., effects that deal damage)
+        if (this.checkGameOverConditions()) {
+            this.handleGameOver();
+            this.isProcessingTurn = false;
+            this.uiManager?.updateUI?.(); // Ensure UI is fully synced
+            this.uiManager?.updateGameControls?.(this.gameState);
+            return; // Stop turn progression
+        }
+
         // Short delay before opponent starts
         await this.uiManager?.delay?.(500);
 
-        await this.startOpponentTurn(); // This will include opponent actions and combat
+        await this.startOpponentTurn(); // This will include opponent actions, EOT effects, and combat
 
         this.isProcessingTurn = false; // Re-enable turn processing
 
-        // Check game over *after* combat
+        // Check game over *after* opponent's turn and combat
         if (!this.checkGameOverConditions()) {
             // If game is not over, start the next player turn
             this.startNextPlayerTurn();
@@ -53,7 +68,7 @@ export class TurnManager {
         if (this.gameState.isGameOver()) return;
 
         console.log("TurnManager: Opponent turn starts.");
-        this.opponent.startTurn();
+        this.opponent.startTurn(); // Draw card, reset patience/attack state
         this.uiManager?.updateUI?.(); // Show opponent drew card, resources update
 
         await this.uiManager?.delay?.(800); // Pause for player to see opponent draw
@@ -68,12 +83,39 @@ export class TurnManager {
              // Decide how to handle AI errors, maybe skip combat?
         }
 
+        // Check game over after opponent actions (e.g., playing a card that wins the game)
+        if (this.checkGameOverConditions()) {
+             this.handleGameOver();
+             return; // Stop before EOT/Combat if game ended
+        }
+
+        // --- Opponent End of Turn Effects ---
+        console.log("TurnManager: Triggering Opponent End of Turn effects...");
+        await this.opponent.triggerEndOfTurnEffects();
+        await this.cleanupAfterEffects("Opponent End of Turn");
+
+        // Check game over after opponent's end-of-turn effects
+        if (this.checkGameOverConditions()) {
+            this.handleGameOver();
+            return; // Stop before combat if game ended
+        }
 
         // Start Combat Phase
         await this.startCombatPhase();
 
          console.log("TurnManager: Opponent turn finished (including combat).");
     }
+
+     /** Helper to run cleanupBoard after effects trigger */
+     async cleanupAfterEffects(phaseName) {
+         console.log(`TurnManager: Cleaning up boards after ${phaseName} effects...`);
+         // Important: Pass the correct 'otherBoard' context
+         await this.combatResolver.cleanupBoard(this.player.getBoard(), this.opponent.getBoard());
+         await this.combatResolver.cleanupBoard(this.opponent.getBoard(), this.player.getBoard());
+         this.uiManager?.updateUI?.(); // Update UI after potential cleanup changes
+         await this.uiManager?.delay(200); // Small delay after cleanup
+     }
+
 
     async startCombatPhase() {
         if (this.gameState.isGameOver()) return;
@@ -87,7 +129,7 @@ export class TurnManager {
              // Potentially set game state to error or try to recover?
         }
         console.log("TurnManager: Combat Phase Ended.");
-        this.uiManager?.updateUI?.(); // Update UI after combat resolves fully
+        // No immediate UI update here, as it happens after startOpponentTurn completes or before startNextPlayerTurn.
     }
 
     startNextPlayerTurn() {
@@ -97,7 +139,7 @@ export class TurnManager {
         this.gameState.incrementTurn();
         this.gameState.setPlayerTurn(true);
         this.player.startTurn(); // Player setup for the new turn
-        // UI update happens after playerEndTurn finishes
+        // UI update happens after playerEndTurn finishes and calls updateUI
     }
 
     checkGameOverConditions() {
@@ -108,9 +150,12 @@ export class TurnManager {
             return true;
         }
         // Add opponent defeat condition if applicable (e.g., opponent sanity or deck out)
-        // if (this.opponent.isDefeated()) {
-        //     this.gameState.setGameOver(true); // Player won
-        //     return true;
+        // Example:
+        // const opponentState = this.gameEngine.getOpponentState();
+        // if (opponentState.deckCount === 0 && opponentState.handCount === 0 && opponentState.board.length === 0) {
+        //    console.log("Opponent out of cards, Player wins!");
+        //    this.gameState.setGameOver(true); // Player won
+        //    return true;
         // }
         return false;
     }
@@ -118,6 +163,6 @@ export class TurnManager {
     handleGameOver() {
         console.log(`TurnManager: Handling Game Over. Winner: ${this.gameState.winner}`);
         this.uiManager?.showGameOver?.(this.gameState.winner, this.player.getScore(), this.gameState.getTurn());
-        this.uiManager?.updateGameControls?.(this.gameState); // Ensure controls are disabled
+        // Ensure controls are disabled via updateGameControls, called after state changes
     }
 }
