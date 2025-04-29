@@ -1,4 +1,3 @@
-// js/game/battleground-mechanics-impl.js
 // Note: This file contains JS snippets previously embedded in battleground-mechanics.md
 // They represent illustrative code for the implementation phases.
 
@@ -49,7 +48,6 @@ export class GameCard {
 
     // ... other methods (takeDamage, attack, buff, resetTurn) will be added/modified in later phases ...
 }
-
 
 // --- From Phase 2 ---
 // js/game/mechanics/abilities.js (Illustrative Functions)
@@ -144,7 +142,6 @@ export function applyAuraEffects(board) {
         // TODO: Trigger UI update for potentially changed power/health/maxHealth
     });
 }
-
 
 // js/game/GameCard.js (Illustrative Additions for Phase 2)
 export class GameCard {
@@ -248,7 +245,6 @@ export class GameCard {
         // Potentially reset other temporary effects here
     }
 }
-
 
 // --- From Phase 4 ---
 // js/game/mechanics/combat.js (Illustrative Structure)
@@ -361,6 +357,7 @@ export class CombatResolver {
                 await this.uiManager.animateCardDestroyed(card); // Visual removal
                 const destroyedCard = boardToCheck.splice(i, 1)[0]; // Remove from logical board
                 destroyedCards.push(destroyedCard);
+                this.uiManager.unregisterCardElement(destroyedCard.id); // Remove from UI Manager map
             }
         }
 
@@ -441,14 +438,14 @@ export class OpponentAI {
                 this.gameEngine.opponentPatience = patience; // Update engine state
 
                 // Trigger UI update/animation
-                await this.uiManager.animateOpponentPlayCard(playedCard);
+                await this.uiManager.animateOpponentPlayCard(playedCard); // Requires implementation in UIManager
 
                 // Apply play effects
                 applyOnPlayEffects(playedCard, board, this.gameEngine); // Apply effects relative to opponent's board
 
                  // Update UI after effects
-                 this.uiManager.updateBoard(board);
-                 this.uiManager.updateOpponentPatience(patience);
+                 this.uiManager.updateBoard(board); // Requires implementation in UIManager
+                 this.uiManager.updateOpponentPatience(patience); // Requires implementation in UIManager
 
 
                 playedCardThisTurn = true;
@@ -469,32 +466,28 @@ export class OpponentAI {
             console.log("Opponent couldn't play any cards.");
         }
 
-         // Opponent draws a card at end of turn (if hand not full) - Simplified, might happen at turn start
-         if(this.gameEngine.opponentHand.length < this.gameEngine.MAX_HAND_CARDS){
-             this.gameEngine.drawOpponentCard(); // Needs implementation in GameEngine
-             console.log("Opponent draws a card.");
-             this.uiManager.updateOpponentHand(this.gameEngine.opponentHand); // Update UI if hand is visible
-         }
+        // Opponent draws a card at start of turn (handled in GameEngine)
 
-
-        console.log("--- Opponent Turn End ---");
+        console.log("--- Opponent Turn End (AI Actions Complete) ---");
+        // Combat phase will follow
     }
 }
 
-
 // --- From Phase 6 ---
-// js/components/UIManager.js (Illustrative Structure)
+// js/components/UIManager.js (Illustrative Structure - needs creation and implementation)
+import { Card } from './Card.js'; // Visual card component
+
 export class UIManager {
     constructor() {
         // Get references to DOM elements
         this.playerBoardElement = document.getElementById('player-board');
-        this.opponentBoardElement = document.getElementById('opponent-side'); // Assuming opponent uses this container
+        this.opponentBoardElement = document.getElementById('opponent-side');
         this.playerHandElement = document.getElementById('player-hand');
         // Add opponent hand element if visible: this.opponentHandElement = ...
         this.sanityElement = document.getElementById('sanity-value');
         this.patienceElement = document.getElementById('patience-value');
         this.patienceMaxElement = document.getElementById('patience-max');
-        this.scoreElement = document.getElementById('score-value'); // Add this ID to HTML
+        this.scoreElement = document.getElementById('score-value');
         // Add opponent patience elements if needed
 
         this.cardElements = new Map(); // Map card ID to its DOM element for quick lookup
@@ -507,8 +500,6 @@ export class UIManager {
 
     getCardElement(cardId) {
         return this.cardElements.get(cardId);
-        // Fallback: querySelector - slower but robust
-        // return document.querySelector(`[data-card-id="${cardId}"]`);
     }
 
     registerCardElement(cardId, element) {
@@ -517,6 +508,165 @@ export class UIManager {
     }
 
     unregisterCardElement(cardId) {
+        const element = this.cardElements.get(cardId);
+        if(element && element.parentNode) {
+             element.parentNode.removeChild(element);
+        }
         this.cardElements.delete(cardId);
+    }
+
+    // --- UI UPDATE METHODS ---
+    updatePlayerResources(sanity, patience, maxPatience, score) {
+        this.sanityElement.textContent = sanity;
+        this.patienceElement.textContent = patience;
+        this.patienceMaxElement.textContent = maxPatience;
+        this.scoreElement.textContent = score;
+    }
+
+    updatePlayerBoard(boardCards) {
+        this.updateBoard(this.playerBoardElement, boardCards, false);
+    }
+
+    updateOpponentBoard(boardCards) {
+        this.updateBoard(this.opponentBoardElement, boardCards, true);
+    }
+
+    updatePlayerHand(handCards) {
+        this.playerHandElement.innerHTML = ''; // Clear existing hand
+        handCards.forEach(gameCard => {
+            const cardElement = this.createCardElement(gameCard, false, false); // isOpponent=false, isOnBoard=false
+            cardElement.classList.add('hand-card');
+
+             cardElement.addEventListener('click', () => {
+                // Handle play card interaction
+             });
+
+            this.playerHandElement.appendChild(cardElement);
+            this.registerCardElement(gameCard.id, cardElement);
+        });
+    }
+
+    updateBoard(boardElement, boardCards, isOpponent) {
+         const existingCardIds = new Set(Array.from(boardElement.querySelectorAll('.card')).map(el => el.dataset.cardId));
+         const newCardIds = new Set(boardCards.map(c => c.id));
+
+         existingCardIds.forEach(cardId => {
+             if (!newCardIds.has(cardId)) {
+                 this.unregisterCardElement(cardId);
+             }
+         });
+
+         boardCards.forEach(gameCard => {
+            let cardElement = this.getCardElement(gameCard.id);
+            if (!cardElement) {
+                cardElement = this.createCardElement(gameCard, isOpponent, true); // isOpponent, isOnBoard=true
+                boardElement.appendChild(cardElement);
+                this.registerCardElement(gameCard.id, cardElement);
+            }
+            this.updateCardElement(cardElement, gameCard);
+         });
+    }
+
+    createCardElement(gameCard, isOpponent, isOnBoard) {
+        const cardComponent = new Card(gameCard.project, true); // Use visual Card component
+        const cardElement = cardComponent.createCardElement();
+        cardElement.classList.add('card-small', 'game-card-active'); 
+        cardElement.dataset.cardId = gameCard.id;
+
+        if (isOnBoard) {
+             cardElement.classList.add('board-card');
+        }
+        if (isOpponent) {
+            cardElement.classList.add('opponent-card'); 
+        }
+
+        return cardElement;
+    }
+
+    updateCardElement(cardElement, gameCard) {
+        const powerEl = cardElement.querySelector('.card-power');
+        const healthEl = cardElement.querySelector('.card-health');
+        const costEl = cardElement.querySelector('.card-cost');
+
+        if (powerEl) powerEl.textContent = gameCard.power;
+        if (healthEl) healthEl.textContent = gameCard.health;
+        if (costEl) costEl.textContent = gameCard.cost; 
+
+        cardElement.classList.toggle('has-shield', gameCard.hasShield);
+        cardElement.classList.toggle('is-stealthed', gameCard.isStealthed);
+
+        cardElement.classList.toggle('can-attack', gameCard.canAttack);
+    }
+
+    animateAttack(attackerCard, defenderCard) {
+        const attackerEl = this.getCardElement(attackerCard.id);
+        const defenderEl = this.getCardElement(defenderCard.id);
+        if (!attackerEl || !defenderEl) return;
+
+        console.log(`ANIMATION: ${attackerCard.project.title} attacks ${defenderCard.project.title}`);
+        attackerEl.classList.add('attacking');
+        this.delay(300).then(() => {
+            defenderEl.classList.add('hit');
+            this.delay(300).then(() => {
+                this.updateCardElement(attackerEl, attackerCard);
+                this.updateCardElement(defenderEl, defenderCard);
+
+                attackerEl.classList.remove('attacking');
+                defenderEl.classList.remove('hit');
+            });
+        });
+    }
+
+    animateCardDestroyed(card) {
+        const cardEl = this.getCardElement(card.id);
+        if (!cardEl) return;
+
+        console.log(`ANIMATION: ${card.project.title} destroyed`);
+        cardEl.classList.add('destroyed');
+        this.delay(800).then(() => {
+            // Removal from DOM is handled by unregisterCardElement or board update logic
+        });
+    }
+
+    animateDirectAttack(attackingBoardCards, isOpponentAttacking) {
+        console.log(`ANIMATION: Direct attack by ${isOpponentAttacking ? 'Opponent' : 'Player'}`);
+        const targetElement = isOpponentAttacking ? this.sanityElement.closest('.stat') : this.scoreElement.closest('.stat'); 
+
+        if (targetElement) targetElement.classList.add('direct-hit');
+
+        attackingBoardCards.forEach(card => {
+             const cardEl = this.getCardElement(card.id);
+             if (cardEl) {
+                 cardEl.classList.add('direct-attacking');
+             }
+        });
+
+        this.delay(600).then(() => {
+             if (targetElement) targetElement.classList.remove('direct-hit');
+             attackingBoardCards.forEach(card => {
+                const cardEl = this.getCardElement(card.id);
+                 if(cardEl) cardEl.classList.remove('direct-attacking');
+             });
+        });
+    }
+
+    animateOpponentPlayCard(card) {
+        console.log(`ANIMATION: Opponent plays ${card.project.title}`);
+        this.delay(500).then(() => {
+            // Animate from off-screen or opponent hand (if visible) to board
+        });
+    }
+
+    showCombatStart() {
+         console.log("UI: Combat Begins!");
+    }
+    showCombatEnd() {
+         console.log("UI: Combat Ends!");
+    }
+
+    updateCardStats(card) { 
+        const cardEl = this.getCardElement(card.id);
+        if (!cardEl) return;
+        this.updateCardElement(cardEl, card); 
     }
 }
