@@ -1,20 +1,30 @@
 import { CONFIG } from '../config/constants.js';
 import { Card } from './Card.js'; // Visual Card component
-import { GameCard } from '../game/GameCard.js'; // Logical GameCard class
-import { GameEngine } from '../game/engine.js';
+import { GameEngine } from '../game/engine.js'; // Import the refactored engine
 
 export class Gameplay {
     constructor(projects) {
         this.gameProjects = projects.filter(project => project.category); // Need category for stats
-        this.gameEngine = new GameEngine(this.gameProjects);
+
+        // Initialize the Game Engine
+        // TODO: Pass a proper UIManager instance if available/needed
+        this.gameEngine = new GameEngine(this.gameProjects, null);
 
         // DOM Element References
         this.playerBoardElement = document.getElementById('player-board');
         this.playerHandElement = document.getElementById('player-hand');
+        this.opponentBoardElement = document.getElementById('opponent-side'); // Added Opponent board element ref
         this.sanityValueElement = document.getElementById('sanity-value');
         this.patienceValueElement = document.getElementById('patience-value');
         this.patienceMaxElement = document.getElementById('patience-max');
-        this.scoreValueElement = document.getElementById('score-value'); // Get score element
+        // Find score element if it exists in HTML, otherwise handle null
+        const scoreElement = document.getElementById('score-value');
+        if (!scoreElement) {
+            console.warn("Element with ID 'score-value' not found. Score will not be displayed.");
+            this.scoreValueElement = { textContent: '' }; // Dummy object to prevent errors
+        } else {
+            this.scoreValueElement = scoreElement;
+        }
 
         this.initialize();
     }
@@ -25,24 +35,45 @@ export class Gameplay {
         console.log("Gameplay Initialized and UI Updated.");
     }
 
+    // Central UI Update Function
     updateUI() {
-        if (this.gameEngine.isGameOver()) {
-            console.log("Game is over, skipping UI update.");
+        const gameState = this.gameEngine.getGameState();
+        const playerState = this.gameEngine.getPlayerState();
+        const opponentState = this.gameEngine.getOpponentState();
+
+        console.log("Updating UI...", { gameState, playerState, opponentState });
+
+        if (gameState.gameOver) {
+            console.log("Game is over, final UI state.");
             // Optionally add a visual overlay or disable controls
-            return;
+            // Display final message (already handled by alert in TurnManager for now)
         }
 
         // Update resources
-        this.sanityValueElement.textContent = this.gameEngine.getSanity();
-        this.patienceValueElement.textContent = this.gameEngine.getPatience();
-        this.patienceMaxElement.textContent = this.gameEngine.getMaxPatience();
-        this.scoreValueElement.textContent = this.gameEngine.getScore(); // Update score display
+        this.sanityValueElement.textContent = playerState.sanity;
+        this.patienceValueElement.textContent = playerState.patience;
+        this.patienceMaxElement.textContent = playerState.maxPatience;
+        this.scoreValueElement.textContent = playerState.score;
 
-        // Clear and update the player board
-        this.playerBoardElement.innerHTML = '';
-        const boardCards = this.gameEngine.getBoardCards();
+        // Update Player Board
+        this.renderBoard(this.playerBoardElement, playerState.board, false);
+
+        // Update Player Hand
+        this.renderHand(this.playerHandElement, playerState.hand);
+
+        // Update Opponent Board
+        this.renderBoard(this.opponentBoardElement, opponentState.board, true);
+
+        // TODO: Update Opponent Hand (e.g., show card backs based on opponentState.handCount)
+        // TODO: Update turn indicator / highlight active player
+
+        console.log("UI Update Complete.");
+    }
+
+    // Helper function to render a board (player or opponent)
+    renderBoard(boardElement, boardCards, isOpponent) {
+        boardElement.innerHTML = ''; // Clear previous state
         boardCards.forEach(gameCard => {
-            // Use the visual Card component, passing true for isGameplayCard
             const cardComponent = new Card(gameCard.project, true);
             const cardElement = cardComponent.createCardElement();
 
@@ -64,15 +95,13 @@ export class Gameplay {
             cardElement.classList.toggle('has-shield', gameCard.hasShield);
             cardElement.classList.toggle('is-stealthed', gameCard.isStealthed);
 
-            // Add attack interaction (later, for combat phase)
-            // cardElement.addEventListener('click', () => this.handleBoardCardClick(gameCard));
-
-            this.playerBoardElement.appendChild(cardElement);
+            boardElement.appendChild(cardElement);
         });
+    }
 
-        // Clear and update the player hand
-        this.playerHandElement.innerHTML = '';
-        const handCards = this.gameEngine.getHandCards();
+    // Helper function to render a hand
+    renderHand(handElement, handCards) {
+        handElement.innerHTML = ''; // Clear previous state
         handCards.forEach(gameCard => {
             const cardComponent = new Card(gameCard.project, true);
             const cardElement = cardComponent.createCardElement();
@@ -94,13 +123,8 @@ export class Gameplay {
                 this.handlePlayCardClick(gameCard.id, cardElement);
             });
 
-            // Add hover effect / tooltip showing ability? Maybe later.
-
-            this.playerHandElement.appendChild(cardElement);
+            handElement.appendChild(cardElement);
         });
-
-        // Update Opponent board (placeholder for now)
-        // This would mirror player board update logic
     }
 
     handlePlayCardClick(cardId, cardElement) {
