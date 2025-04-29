@@ -12,6 +12,7 @@ export class GameEngine {
         this.allProjects = projects.filter(p => p.category);
         this.uiManager = uiManager;
         this.CONFIG = CONFIG; // Make config accessible within engine instance if needed
+        this.gameHasStarted = false; // Flag to track if the initial sequence is done
 
         if (!this.uiManager) {
             console.warn("GameEngine created without a UIManager. UI updates and animations will be disabled.");
@@ -49,26 +50,36 @@ export class GameEngine {
         this.combatResolver = new CombatResolver(this, this.uiManager); // Pass gameEngine instance
         this.turnManager = new TurnManager(this.gameState, this.player, this.opponent, this.uiManager, this.combatResolver); // Pass resolver
 
-
         // Give components references to the engine for broader actions if needed
-        // TurnManager already gets refs in constructor
         this.player.gameEngine = this; // Player might need engine context for complex effects later
 
     }
 
-    startGame() {
-        console.log("GameEngine: Initializing new game...");
-        this.gameState.reset();
-        this.player.initialize(this.allProjects);
-        this.opponent.initialize(this.allProjects);
-        this.turnManager.startGame();
+    initializeNewGame() {
+        console.log("GameEngine: Initializing new game state and players...");
+        this.gameState.reset(); // Reset turns, game over status etc.
+        this.player.initialize(this.allProjects); // Setup deck, hand etc.
+        this.opponent.initialize(this.allProjects); // Setup opponent deck, hand etc.
+        this.gameHasStarted = false; // Reset game started flag
+        // Do NOT start turns here. TurnManager will handle the first turn sequence.
+        console.log("GameEngine: Initialization complete. Waiting for start command.");
+    }
 
-        // Initial UI Update should be handled by the component managing the engine (Gameplay.js)
-        console.log("GameEngine: Game ready.");
+    async startFirstTurnSequence() {
+        if (this.gameHasStarted) {
+            console.warn("Game already started, cannot start first turn sequence again.");
+            return;
+        }
+        console.log("GameEngine: Starting first turn sequence (Opponent goes first)...");
+        this.gameHasStarted = true; // Mark game as officially started
+        // TurnManager handles the opponent's initial setup and turn actions.
+        // It will then transition to the player's turn.
+        await this.turnManager.startInitialOpponentTurn();
+        console.log("GameEngine: First turn sequence complete. Player turn should be active.");
     }
 
     playerDrawCard() {
-        if (!this.gameState.isPlayerCurrentTurn() || this.gameState.isGameOver()) return false;
+        if (!this.gameState.isPlayerCurrentTurn() || this.gameState.isGameOver() || !this.gameHasStarted) return false;
         const drew = this.player.drawCard();
         if (drew) {
              // UI update should be triggered by the caller (Gameplay.js)
@@ -78,7 +89,7 @@ export class GameEngine {
     }
 
     playCard(cardId) {
-        if (!this.gameState.isPlayerCurrentTurn() || this.gameState.isGameOver()) return false;
+        if (!this.gameState.isPlayerCurrentTurn() || this.gameState.isGameOver() || !this.gameHasStarted) return false;
         // Pass opponent reference for potential targeting in effects
         const played = this.player.playCard(cardId, this.gameState, this.opponent);
         if (played) {
@@ -89,7 +100,7 @@ export class GameEngine {
     }
 
     endTurn() {
-        if (!this.gameState.isPlayerCurrentTurn() || this.gameState.isGameOver()) return;
+        if (!this.gameState.isPlayerCurrentTurn() || this.gameState.isGameOver() || !this.gameHasStarted) return;
         // TurnManager now handles the async flow including opponent turn and combat
         this.turnManager.playerEndTurn().then(() => {
              // Update UI after the entire turn sequence (opponent + combat) is complete
@@ -109,6 +120,7 @@ export class GameEngine {
             isPlayerTurn: this.gameState.isPlayerCurrentTurn(),
             gameOver: this.gameState.isGameOver(),
             winner: this.gameState.winner,
+            gameHasStarted: this.gameHasStarted, // Expose game started status
         };
     }
 
@@ -144,8 +156,13 @@ export class GameEngine {
         return this.gameState.isPlayerCurrentTurn();
     }
 
-     // Allow external access to check if game is over
+    // Allow external access to check if game is over
     isGameOver() {
         return this.gameState.isGameOver();
+    }
+
+    // Allow external access to check if the game has begun its first turn sequence
+    hasGameStarted() {
+        return this.gameHasStarted;
     }
 }

@@ -109,6 +109,16 @@
 .game-controls {
     display: flex;
     justify-content: space-between;
+    align-items: center; 
+}
+
+#in-game-controls {
+    display: flex;
+    gap: var(--spacing-md); 
+}
+
+.hidden {
+    display: none !important; 
 }
 
 .game-controls button {
@@ -129,6 +139,17 @@
     cursor: not-allowed;
     box-shadow: none;
     border-color: #444;
+}
+
+.begin-button {
+    padding: var(--spacing-md) var(--spacing-lg);
+    font-size: 1.1rem;
+    background-color: var(--primary-color);
+    flex-grow: 1; 
+    margin-right: var(--spacing-md); 
+}
+.begin-button:hover {
+     background-color: var(--secondary-color);
 }
 
 .opponent-played {

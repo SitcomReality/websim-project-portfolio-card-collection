@@ -11,12 +11,50 @@ export class TurnManager {
         this.isProcessingTurn = false; // Prevent overlapping turn actions
     }
 
-    startGame() {
-        console.log("TurnManager: Starting game, setting player turn.");
-        this.gameState.reset();
-        this.gameState.setPlayerTurn(true);
-        this.player.startTurn(); // Player takes their first turn setup (draw, patience)
-        this.uiManager?.updateUI?.(); // Update UI for the very start
+    /**
+     * Executes the opponent's very first turn without combat.
+     * Then transitions to the player's first turn.
+     */
+    async startInitialOpponentTurn() {
+        if (this.isProcessingTurn) {
+            console.warn("Already processing a turn.");
+            return;
+        }
+        console.log("TurnManager: Starting Opponent's Initial Turn (No Combat).");
+        this.isProcessingTurn = true;
+        this.gameState.setPlayerTurn(false); // Opponent goes first
+
+        // --- Opponent Setup & Actions ---
+        this.opponent.startTurn(); // Draw card, reset patience/attack state
+        this.uiManager?.updateUI?.(); // Show opponent drew card, resources update
+        await this.uiManager?.delay?.(800); // Pause for player to see opponent draw
+
+        try {
+            await this.opponent.performTurnActions(); // AI plays cards
+            this.uiManager?.updateUI?.(); // Update board after opponent plays cards
+            await this.uiManager?.delay?.(500); // Pause after opponent actions
+        } catch (error) {
+            console.error("Error during opponent's initial AI actions:", error);
+        }
+
+        // --- Opponent End of Turn Effects (Initial Turn) ---
+        console.log("TurnManager: Triggering Opponent Initial End of Turn effects...");
+        await this.opponent.triggerEndOfTurnEffects();
+        await this.cleanupAfterEffects("Opponent Initial Turn");
+
+        // --- NO COMBAT on initial turn ---
+        console.log("TurnManager: Skipping combat after initial opponent turn.");
+
+        // --- Transition to Player's First Turn ---
+        if (!this.checkGameOverConditions()) {
+            this.startNextPlayerTurn();
+        } else {
+            this.handleGameOver(); // Handle unlikely game over scenario
+        }
+
+        this.isProcessingTurn = false;
+        console.log("TurnManager: Opponent's initial turn complete. Player turn starting.");
+        this.uiManager?.updateUI?.(); // Final UI update before player takes control
         this.uiManager?.updateGameControls?.(this.gameState);
     }
 
@@ -48,7 +86,8 @@ export class TurnManager {
         // Short delay before opponent starts
         await this.uiManager?.delay?.(500);
 
-        await this.startOpponentTurn(); // This will include opponent actions, EOT effects, and combat
+        // Start the NORMAL opponent turn sequence (which includes combat)
+        await this.startOpponentTurn();
 
         this.isProcessingTurn = false; // Re-enable turn processing
 
@@ -60,10 +99,11 @@ export class TurnManager {
             // Game is over, handle it
             this.handleGameOver();
         }
-         this.uiManager?.updateUI?.(); // Ensure UI is fully synced after opponent/combat/player start
-         this.uiManager?.updateGameControls?.(this.gameState);
+        this.uiManager?.updateUI?.(); // Ensure UI is fully synced after opponent/combat/player start
+        this.uiManager?.updateGameControls?.(this.gameState);
     }
 
+    /** Starts a standard opponent turn, including combat phase */
     async startOpponentTurn() {
         if (this.gameState.isGameOver()) return;
 
@@ -80,7 +120,6 @@ export class TurnManager {
              await this.uiManager?.delay?.(500); // Pause after opponent actions
         } catch (error) {
              console.error("Error during opponent AI actions:", error);
-             // Decide how to handle AI errors, maybe skip combat?
         }
 
         // Check game over after opponent actions (e.g., playing a card that wins the game)
@@ -101,21 +140,10 @@ export class TurnManager {
         }
 
         // Start Combat Phase
-        await this.startCombatPhase();
+        await this.startCombatPhase(); // COMBAT HAPPENS HERE IN NORMAL TURNS
 
          console.log("TurnManager: Opponent turn finished (including combat).");
     }
-
-     /** Helper to run cleanupBoard after effects trigger */
-     async cleanupAfterEffects(phaseName) {
-         console.log(`TurnManager: Cleaning up boards after ${phaseName} effects...`);
-         // Important: Pass the correct 'otherBoard' context
-         await this.combatResolver.cleanupBoard(this.player.getBoard(), this.opponent.getBoard());
-         await this.combatResolver.cleanupBoard(this.opponent.getBoard(), this.player.getBoard());
-         this.uiManager?.updateUI?.(); // Update UI after potential cleanup changes
-         await this.uiManager?.delay(200); // Small delay after cleanup
-     }
-
 
     async startCombatPhase() {
         if (this.gameState.isGameOver()) return;
@@ -140,6 +168,15 @@ export class TurnManager {
         this.gameState.setPlayerTurn(true);
         this.player.startTurn(); // Player setup for the new turn
         // UI update happens after playerEndTurn finishes and calls updateUI
+    }
+
+    async cleanupAfterEffects(phaseName) {
+        console.log(`TurnManager: Cleaning up boards after ${phaseName} effects...`);
+        // Important: Pass the correct 'otherBoard' context
+        await this.combatResolver.cleanupBoard(this.player.getBoard(), this.opponent.getBoard());
+        await this.combatResolver.cleanupBoard(this.opponent.getBoard(), this.player.getBoard());
+        this.uiManager?.updateUI?.(); // Update UI after potential cleanup changes
+        await this.uiManager?.delay(200); // Small delay after cleanup
     }
 
     checkGameOverConditions() {
