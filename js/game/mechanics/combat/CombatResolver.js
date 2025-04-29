@@ -27,7 +27,6 @@ export class CombatResolver {
         let combatOccurs = true; // Assume combat happens initially
 
         // Determine initial attacker (if combat happens)
-        // This logic might need refinement if we only want one attack per round later
         let currentPlayerAttacks;
         if (playerBoard.length > 0 && opponentBoard.length > 0) {
              currentPlayerAttacks = playerBoard.length >= opponentBoard.length;
@@ -75,9 +74,9 @@ export class CombatResolver {
 
             // --- Cleanup (crucial step) ---
             // Cleanup *both* boards after the attack resolves (handles deaths from attack + retaliation)
-            console.log("Cleaning up Player board after attack...");
+            console.log("Cleaning up boards after attack...");
             await this.cleanupBoard(playerBoard, opponentBoard); // Pass other board for deathrattles
-            console.log("Cleaning up Opponent board after attack...");
+            console.log("Cleaning up opponent board after attack...");
             await this.cleanupBoard(opponentBoard, playerBoard); // Pass other board for deathrattles
 
             // --- Prepare for next round ---
@@ -100,10 +99,7 @@ export class CombatResolver {
 
         console.log("Board combat loop finished.");
 
-        // --- Ensure no dead cards remain if we bailed due to safety
-        await this.finalCleanupPass();
-
-        // 3. Direct Attack Phase (Check after the loop)
+        // --- Direct Attack Phase (Check after the loop) ---
         playerBoard = this.gameEngine.getPlayerState().board; // Refresh board state
         opponentBoard = this.gameEngine.getOpponentState().board;
         const finalPlayerAttackers = this.getValidAttackers(playerBoard);
@@ -149,7 +145,7 @@ export class CombatResolver {
         if (possibleDefenders.length === 0) {
             console.log(`${attackerName}'s opponent has no valid targets (all stealthed?). ${attacker.project.title} cannot attack.`);
             attacker.attack(); // Still consumes the attack action (loses stealth, sets canAttack=false)
-            this.uiManager?.updateCardStats?.(attacker);
+            this.uiManager?.updateCardStats(attacker); // Update attacker UI
             return; // Cannot attack
         }
         // Simple random defender - CAN BE IMPROVED LATER (e.g., prioritize threats)
@@ -160,7 +156,7 @@ export class CombatResolver {
         // Mark attacker as having acted (loses stealth, cannot attack again this *combat phase*)
         // Do this BEFORE dealing damage in case effects depend on attack state
         attacker.attack();
-        this.uiManager?.updateCardStats?.(attacker); // Update attacker UI (e.g., remove can-attack indicator)
+        this.uiManager?.updateCardStats(attacker); // Update attacker UI (e.g., remove can-attack indicator)
 
         await this.uiManager?.animateAttack?.(attacker, defender); // Visual animation
 
@@ -171,13 +167,13 @@ export class CombatResolver {
         // Apply damage to defender
         console.log(`Defender ${defender.project.title} takes ${damageToDefender} damage.`);
         const defenderDestroyed = defender.takeDamage(damageToDefender, this.gameEngine); // Pass engine for onDamaged
-        this.uiManager?.updateCardStats?.(defender); // Update defender UI immediately
+        this.uiManager?.updateCardStats(defender); // Update defender UI immediately
 
         // Apply retaliation damage to attacker only if defender survived and has power
         if (!defenderDestroyed && damageToAttacker > 0) {
             console.log(`Attacker ${attacker.project.title} takes ${damageToAttacker} retaliation damage.`);
             const attackerDestroyed = attacker.takeDamage(damageToAttacker, this.gameEngine); // Pass engine
-            this.uiManager?.updateCardStats?.(attacker); // Update attacker UI
+            this.uiManager?.updateCardStats(attacker); // Update attacker UI
         } else if (defenderDestroyed) {
             console.log(`Attacker ${attacker.project.title} takes no retaliation damage because defender was destroyed.`);
         } else {
@@ -301,7 +297,7 @@ export class CombatResolver {
                             await applyOnDeathEffects(destroyedCard, other, this.gameEngine, this.uiManager);
                             foundDead = true;
                         } else {
-                            // Already resolved, just remove it
+                            // Already processed, just remove it
                             console.log(`[FINAL CLEANUP - ${owner}] Removing already deathrattled card: ${card.project.title} (${card.instanceId})`);
                             board.splice(i, 1);
                             this.uiManager?.unregisterCardElement?.(card.instanceId);
