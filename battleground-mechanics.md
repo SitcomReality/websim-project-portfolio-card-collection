@@ -1,349 +1,165 @@
-// js/game/GameCard.js
-export class GameCard {
-    constructor(project) {
-        this.project = project;
-        this.id = project.id;
-        this.tags = project.tags || [];
-        this.category = project.category;
-
-        this.basePower = this.calculateBasePower(this.category);
-        this.baseHealth = this.calculateBaseHealth(this.category);
-        this.power = this.basePower;
-        this.health = this.baseHealth;
-        this.maxHealth = this.baseHealth;
-        this.cost = this.calculateCost(this.tags);
-
-        this.hasShield = false;
-        this.isStealthed = false;
-        this.canAttack = true;
-        this.ability = project.gameAttributes?.ability || '';
-    }
-
-    calculateBasePower(category) {
-        const baseStats = {
-            Games: { attack: 1, health: 1 },
-            Tools: { attack: 2, health: 1 },
-            Motley: { attack: 1, health: 2 },
-            Informational: { attack: 2, health: 2 }
-        };
-
-        return category ? baseStats[category]?.attack || 1 : 1;
-    }
-
-    calculateBaseHealth(category) {
-        const baseStats = {
-            Games: { attack: 1, health: 1 },
-            Tools: { attack: 2, health: 1 },
-            Motley: { attack: 1, health: 2 },
-            Informational: { attack: 2, health: 2 }
-        };
-
-        return category ? baseStats[category]?.health || 1 : 1;
-    }
-
-    calculateCost(tags) {
-        const defaultCost = 2;
-        const tagCost = tags.length;
-
-        return defaultCost + tagCost;
-    }
-
-    takeDamage(amount) {
-        if (this.hasShield) {
-            this.hasShield = false;
-            return 0; // Card not destroyed, shield absorbed damage
-        }
-
-        this.health -= amount;
-        return this.health <= 0; // Return true if card is destroyed
-    }
-
-    attack() {
-        this.canAttack = false;
-        this.isStealthed = false; // Lose stealth after attacking
-    }
-
-    buff(powerIncrease, healthIncrease) {
-        this.power += powerIncrease;
-        this.health += healthIncrease;
-        this.maxHealth += healthIncrease;
-    }
-
-    resetTurn() {
-        this.canAttack = true;
-    }
-
-    applyBuffs() {
-        // Re-calculate stats based on auras
-    }
-}
-
-// js/game/mechanics/abilities.js
-export function applyOnPlayEffect(card, gameEngine) {
-    const tags = card.tags || [];
-
-    if (tags.includes('WIP')) {
-        // Select random other friendly card on board, call its buff method
-    }
-
-    if (tags.includes('Recommended')) {
-        // Iterate friendly board cards (excluding self), call their buff method
-    }
-
-    if (tags.includes('Updated')) {
-        // Iterate friendly board cards (excluding self), call their buff method
-    }
-
-    if (tags.includes('Complete')) {
-        card.hasShield = true;
-    }
-
-    if (tags.includes('Abandonware')) {
-        card.isStealthed = true;
-    }
-}
-
-export function applyOnDeathEffect(card, gameEngine) {
-    if (card.tags.includes('Test')) {
-        // Select random enemy card and deal damage
-    }
-}
-
-export function applyAuraEffect(card, gameEngine) {
-    if (card.tags.includes('Popular')) {
-        // Calculate bonus based on other 'Popular' cards on the friendly board
-    }
-}
-
-// js/game/mechanics/combat.js
-export class CombatResolver {
-    constructor(gameEngine, uiManager) {
-        this.gameEngine = gameEngine;
-        this.uiManager = uiManager;
-    }
-
-    async resolveCombat(playerBoard, opponentBoard) {
-        let firstAttackerSide = playerBoard.length >= opponentBoard.length ? 'player' : opponentBoard.length > playerBoard.length ? 'opponent' : Math.random() < 0.5 ? 'player' : 'opponent';
-
-        while (playerBoard.length > 0 && opponentBoard.length > 0) {
-            let currentAttackerSide = firstAttackerSide;
-
-            if (currentAttackerSide === 'player') {
-                await this.performAttack(playerBoard, opponentBoard);
-            } else {
-                await this.performAttack(opponentBoard, playerBoard);
-            }
-
-            firstAttackerSide = firstAttackerSide === 'player' ? 'opponent' : 'player';
-        }
-
-        if (playerBoard.length > 0 && opponentBoard.length === 0) {
-            await this.directAttack(playerBoard, false);
-        } else if (opponentBoard.length > 0 && playerBoard.length === 0) {
-            await this.directAttack(opponentBoard, true);
-        }
-    }
-
-    async performAttack(attackerBoard, defenderBoard) {
-        const validDefenders = defenderBoard.filter(card => !card.isStealthed);
-
-        if (validDefenders.length === 0) {
-            return; // No valid targets
-        }
-
-        const validAttackers = attackerBoard.filter(card => card.canAttack);
-        if (validAttackers.length === 0) {
-            return; // No cards can attack
-        }
-
-        const attacker = validAttackers[Math.floor(Math.random() * validAttackers.length)];
-        const defender = validDefenders[Math.floor(Math.random() * validDefenders.length)];
-
-        await this.uiManager.animateAttack(attacker, defender);
-
-        const attackerDestroyed = defender.takeDamage(attacker.power);
-        const defenderDestroyed = attacker.takeDamage(defender.power);
-
-        attacker.attack();
-
-        if (attackerDestroyed) {
-            await this.handleDestroyedCard(defender, defenderBoard, attackerBoard);
-        }
-
-        if (defenderDestroyed) {
-            await this.handleDestroyedCard(attacker, attackerBoard, defenderBoard);
-        }
-
-        await new Promise(resolve => setTimeout(resolve, 500));
-    }
-
-    async handleDestroyedCard(card, board, opponentBoard) {
-        applyOnDeathEffect(card, this.gameEngine);
-
-        const index = board.findIndex(c => c.id === card.id);
-        if (index !== -1) {
-            board.splice(index, 1);
-        }
-
-        await this.uiManager.animateCardDestroyed(card);
+# Battleground Mechanics Implementation Guide
+
+This document outlines the core mechanics for the Portfolio Battleground game mode.
+
+## 1. GameCard (`js/game/GameCard.js`)
+
+Represents a project card when used in the game.
+
+**Properties:**
+
+*   `project`: Original project data.
+*   `id`: Unique identifier (from project).
+*   `tags`, `category`: From project data.
+*   `basePower`, `baseHealth`: Calculated based on `category`.
+*   `power`, `health`, `maxHealth`: Current stats, affected by buffs/damage.
+*   `auraPowerBonus`, `auraHealthBonus`: Bonuses applied by auras.
+*   `cost`: Calculated based on `tags`.
+*   `hasShield`: Boolean, absorbs one instance of damage.
+*   `isStealthed`: Boolean, cannot be targeted by attacks (but can be hit by random effects). Loses stealth when attacking.
+*   `canAttack`: Boolean, determines if the card can initiate an attack this turn. Reset at the start of the owner's turn. Set to `false` when played or after attacking.
+*   `ability`: Text description (currently unused for complex logic).
+
+**Methods:**
+
+*   `calculateBasePower`, `calculateBaseHealth`, `calculateCost`: Determine initial stats.
+*   `takeDamage(amount)`: Reduces health, handles shield, returns `true` if destroyed.
+*   `heal(amount)`: Increases health up to `maxHealth`.
+*   `buff(powerIncrease, healthIncrease)`: Increases *base* stats and current health/maxHealth. Calls `recalculateStats`.
+*   `applyAuraBuffs(powerBonus, healthBonus)`: Sets aura bonuses and recalculates stats.
+*   `recalculateStats()`: Updates `power` and `maxHealth` based on `baseStats` and `auraBonuses`. Ensures health doesn't exceed new maxHealth.
+*   `attack()`: Marks the card as having attacked (`canAttack = false`), removes stealth if present.
+*   `gainShield()`, `loseShield()`, `gainStealth()`, `loseStealth()`: Manage status effects.
+*   `resetTurn()`: Sets `canAttack = true`.
+*   `isDestroyed()`: Returns `true` if `health <= 0`.
+*   `canBePlayed(currentPatience)`: Returns `true` if card `cost <= currentPatience`.
+*   `clone()`: Creates a copy (useful for simulations or history).
+
+## 2. Abilities & Effects (`js/game/mechanics/abilities.js`, `auras.js`, `effects.js`)
+
+Handles effects triggered by card plays, deaths, or ongoing auras.
+
+*   **`abilities.js`:**
+    *   `applyOnPlayEffects(card, friendlyBoard, enemyBoard, gameState, isPlayerPlaying, uiManager)`: Triggered when a card enters the board.
+        *   Handles effects like 'WIP' (buff random friendly), 'Complete' (gain Shield), 'Abandonware' (gain Stealth), 'Recommended' (buff friendly attack), 'Updated' (buff friendly health).
+        *   Calls `applyAuraEffects` *after* immediate effects resolve.
+    *   `applyOnDeathEffects(card, enemyBoard, gameEngine, uiManager)`: Triggered when a card's health drops to 0 or less.
+        *   Handles 'Test' (deal damage equal to power at death to random enemy).
+        *   Called by `CombatResolver.cleanupBoard`.
+*   **`auras.js`:**
+    *   `applyAuraEffects(board, uiManager)`: Calculates and applies ongoing effects from cards on a board.
+        *   Iterates through each card on the board.
+        *   Resets existing aura bonuses (`applyAuraBuffs(0, 0)`).
+        *   Calculates new bonuses based on *other* cards present (e.g., 'Popular' tag grants +1 Attack for each *other* 'Popular' card).
+        *   Applies the calculated bonuses using `applyAuraBuffs(powerBonus, healthBonus)`.
+        *   Triggers UI updates (`uiManager.updateCardStats`).
+        *   Called after playing a card, after a card dies, or whenever board state changes might affect auras.
+*   **`effects.js`:** (Currently basic, potential for expansion)
+    *   `applyCardEffects(card, gameEngine)`: Placeholder for parsing ability text (e.g., "Draw a card"). Not fully integrated yet.
+
+## 3. Combat (`js/game/mechanics/combat.js`)
+
+Handles the combat phase at the end of the opponent's turn.
+
+*   **`CombatResolver` Class:**
+    *   `resolveCombat()`: Orchestrates the entire combat phase.
+        1.  Checks if combat occurs (both boards have cards) or if a direct attack happens.
+        2.  Determines who attacks first if boards clash.
+        3.  Enters an **Attack Loop** if boards clash:
+            *   Alternates attackers (`performAttackTurn`).
+            *   Cleans up destroyed cards (`cleanupBoard`) after *each* attack resolves, handling death effects and potential chain reactions.
+            *   Loop continues until one board is empty.
+        4.  Performs **Direct Attack Phase** (`performDirectAttack`) if one board remains.
+        5.  Updates player sanity/score.
+        6.  Calls UI methods (`showCombatStart`, `showCombatEnd`, `animateAttack`, `animateCardDestroyed`, `animateDirectAttack`).
+    *   `performAttackTurn(attackingBoard, defendingBoard, attackerName)`:
+        *   Selects a random valid attacker (`canAttack=true`, `power>0`).
+        *   Selects a random valid defender (`isStealthed=false`).
+        *   Calls `uiManager.animateAttack`.
+        *   Calculates damage and retaliation damage.
+        *   Calls `takeDamage` on both cards.
+        *   Calls `attacker.attack()` to mark it as having acted.
+        *   Updates UI for both cards.
+    *   `cleanupBoard(boardToCheck, otherBoard)`:
+        *   Iterates through `boardToCheck`, identifying cards with `health <= 0`.
+        *   Removes destroyed cards from the logical board *first*.
+        *   Animates destruction (`uiManager.animateCardDestroyed`) and unregisters elements (`uiManager.unregisterCardElement`).
+        *   Triggers `applyOnDeathEffects` for each destroyed card.
+        *   **Recursively calls itself** to handle chain reactions caused by death effects (with safety counter).
+        *   Calls `applyAuraEffects` if the board state changed.
+    *   `performDirectAttack(attackingBoard, isOpponentAttacking)`:
+        *   Calculates total damage from `attackingBoard`.
+        *   Calls `uiManager.animateDirectAttack`.
+        *   Calls `gameEngine.player.takeDamage` or `gameEngine.player.addScore`.
+        *   Updates player resource UI.
+
+## 4. Player & Opponent (`js/game/Player.js`, `js/game/Opponent.js`, `js/game/OpponentAI.js`)
+
+Manage player/opponent state, deck, hand, board, and resources.
+
+*   **`Player` Class:**
+    *   Manages `sanity`, `patience`, `score`, `deck`, `hand`, `board`, `discardPile`.
+    *   `initialize()`: Creates and shuffles deck, draws starting hand.
+    *   `drawCard()`: Uses `DeckManager` to draw, handles hand limit.
+    *   `playCard(cardId, gameState, opponent)`:
+        *   Validates playability (cost, board space).
+        *   Moves card from hand to board.
+        *   Deducts cost.
+        *   Sets `canAttack = false` (summoning sickness).
+        *   Calls `applyOnPlayEffects`.
+        *   Calls `applyAuraEffects` for both boards.
+        *   Triggers UI feedback (`animateCardCannotPlay`).
+    *   `startTurn()`: Increases max patience, refills patience, draws card, calls `resetTurnState`.
+    *   `resetTurnState()`: Calls `card.resetTurn()` for all board cards.
+    *   `takeDamage(amount)`, `healSanity(amount)`, `addScore(amount)`.
+    *   `isDefeated()`: Checks if `sanity <= 0`.
+*   **`Opponent` Class:**
+    *   Similar structure to `Player` but manages opponent state.
+    *   Contains an instance of `OpponentAI`.
+    *   `performTurnActions()`: Delegates decision-making to `OpponentAI.executeTurn()`.
+*   **`OpponentAI` Class:** (`js/game/OpponentAI.js`)
+    *   `executeTurn()`: Contains the logic for the opponent's turn.
+        *   Currently plays the cheapest playable cards first until out of patience or board space.
+        *   Calls `applyOnPlayEffects` and `applyAuraEffects`.
+        *   Uses `uiManager` for animations (`animateOpponentPlayCard`).
+
+## 5. Game Flow & State (`js/game/GameState.js`, `js/game/TurnManager.js`, `js/game/engine.js`)
+
+Orchestrate the game turns, state transitions, and interaction between components.
+
+*   **`GameState` Class:**
+    *   Tracks `turn`, `isPlayerTurn`, `gameOver`, `winner`.
+    *   Simple state machine.
+*   **`TurnManager` Class:**
+    *   Manages the sequence of turns and phases.
+    *   `startGame()`: Initializes player turn.
+    *   `playerEndTurn()`: Transitions to opponent's turn.
+    *   `startOpponentTurn()`: Opponent draws, resets, performs actions (`opponent.performTurnActions`), then starts combat.
+    *   `startCombatPhase()`: Calls `combatResolver.resolveCombat()`, checks game over.
+    *   `startNextPlayerTurn()`: Increments turn counter, transitions back to player.
+    *   `checkGameOverConditions()`: Checks player sanity after combat/effects.
+    *   `handleGameOver()`: Notifies UI.
+*   **`GameEngine` Class:**
+    *   Central hub, holds instances of `GameState`, `DeckManager`, `Player`, `Opponent`, `TurnManager`, `CombatResolver`, `UIManager`.
+    *   Provides state accessors (`getGameState`, `getPlayerState`, `getOpponentState`).
+    *   Exposes player actions (`playerDrawCard`, `playCard`, `endTurn`) to the UI layer (`Gameplay.js`).
+    *   Initializes the game (`startGame`).
+
+## 6. UI (`js/game/UIManager.js`, `js/components/Gameplay.js`)
+
+Handles rendering and interactions.
+
+*   **`UIManager` Class:**
+    *   Manages DOM elements, animations, toasts, and card element registration/lookup (`cardElements` Map).
+    *   Provides methods for animating actions (`animateAttack`, `animateCardDestroyed`, etc.) and updating specific UI parts (`updatePlayerResources`, `updateCardStats`).
+    *   Contains `delay` utility.
+    *   Holds references to `gameplayUpdater` and `updateGameControls` (from `Gameplay.js`) for broader updates.
+*   **`Gameplay` Class:** (`js/components/Gameplay.js`)
+    *   Initializes `GameEngine` and `UIManager`.
+    *   Connects UI buttons (`drawCard`, `endTurn`, `restartGame`) to `GameEngine` methods.
+    *   `updateUI()`: Main rendering loop, gets state from `GameEngine` and calls rendering helpers.
+    *   `renderBoard()`, `renderHand()`: Efficiently update card elements in specific containers, reusing/moving existing elements where possible, adding click listeners to hand cards.
+    *   `updateCardElement()`: Updates individual card visuals (stats, status effects, playability).
+    *   `handlePlayCardClick()`: Called when a hand card is clicked, attempts to play it via `GameEngine`.
+    *   `updateGameControls()`: Enables/disables UI elements based on game state.
 
-        // Re-calculate auras
-    }
-
-    async directAttack(board, attackingPlayer) {
-        let totalDamage = board.reduce((sum, card) => sum + card.power, 0);
-
-        await this.uiManager.animateDirectAttack(board, attackingPlayer);
-
-        if (attackingPlayer) {
-            this.gameEngine.takeDamage(totalDamage);
-        } else {
-            this.gameEngine.addScore(totalDamage);
-        }
-    }
-}
-
-// js/game/opponentAI.js
-export class OpponentAI {
-    constructor(gameEngine) {
-        this.gameEngine = gameEngine;
-    }
-
-    async executeTurn() {
-        const { opponentHand, opponentBoard, opponentPatience } = this.gameEngine;
-
-        const playableCards = [...opponentHand]
-            .filter(card => card.cost <= opponentPatience)
-            .sort((a, b) => a.cost - b.cost);
-
-        for (const card of playableCards) {
-            if (card.cost <= this.gameEngine.opponentPatience && opponentBoard.length < this.gameEngine.MAX_BOARD_CARDS) {
-                const index = opponentHand.findIndex(c => c.id === card.id);
-                if (index !== -1) {
-                    const playedCard = opponentHand.splice(index, 1)[0];
-
-                    this.gameEngine.opponentPatience -= playedCard.cost;
-
-                    opponentBoard.push(playedCard);
-
-                    applyOnPlayEffect(playedCard, this.gameEngine);
-                    // Re-calculate auras
-
-                    await this.gameEngine.uiManager.animateOpponentPlayCard(playedCard);
-                }
-            }
-        }
-
-        if (opponentHand.length < this.gameEngine.MAX_HAND_CARDS) {
-            this.gameEngine.drawOpponentCard();
-        }
-    }
-}
-
-// js/game/UIManager.js
-export class UIManager {
-    constructor() {
-        this.playerBoardElement = document.getElementById('player-board');
-        this.opponentBoardElement = document.getElementById('opponent-side');
-        this.scoreElement = document.getElementById('score-value');
-        this.sanityElement = document.getElementById('sanity-value');
-    }
-
-    getCardElement(card, isOpponent = false) {
-        const container = isOpponent ? this.opponentBoardElement : this.playerBoardElement;
-        return container.querySelector(`[data-card-id="${card.id}"]`);
-    }
-
-    async animateAttack(attacker, defender) {
-        const attackerEl = this.getCardElement(attacker, false);
-        const defenderEl = this.getCardElement(defender, true);
-
-        if (!attackerEl || !defenderEl) return;
-
-        attackerEl.classList.add('attacking');
-        await this.delay(250);
-
-        defenderEl.classList.add('hit');
-
-        this.updateCardStats(attacker);
-        this.updateCardStats(defender);
-
-        await this.delay(500);
-
-        attackerEl.classList.remove('attacking');
-        defenderEl.classList.remove('hit');
-    }
-
-    async animateCardDestroyed(card) {
-        const cardEl = this.getCardElement(card);
-        if (!cardEl) return;
-
-        cardEl.classList.add('destroyed');
-        await this.delay(800);
-
-        if (cardEl.parentNode) {
-            cardEl.parentNode.removeChild(cardEl);
-        }
-    }
-
-    async animateDirectAttack(board, attackingPlayer) {
-        const boardEl = attackingPlayer ? this.opponentBoardElement : this.playerBoardElement;
-        const cardElements = boardEl.querySelectorAll('.card');
-
-        for (const el of cardElements) {
-            el.classList.add('direct-attacking');
-        }
-
-        await this.delay(600);
-
-        for (const el of cardElements) {
-            el.classList.remove('direct-attacking');
-        }
-
-        if (attackingPlayer) {
-            this.updateSanity();
-        } else {
-            this.updateScore();
-        }
-    }
-
-    async animateOpponentPlayCard(card) {
-        await this.delay(300);
-    }
-
-    updateCardStats(card) {
-        const cardEl = this.getCardElement(card);
-        if (!cardEl) return;
-
-        const powerEl = cardEl.querySelector('.card-game-power');
-        const healthEl = cardEl.querySelector('.card-game-health');
-
-        if (powerEl) {
-            powerEl.textContent = card.power;
-            powerEl.classList.add('stat-changed');
-            setTimeout(() => powerEl.classList.remove('stat-changed'), 500);
-        }
-
-        if (healthEl) {
-            healthEl.textContent = card.health;
-            healthEl.classList.add('stat-changed');
-            setTimeout(() => healthEl.classList.remove('stat-changed'), 500);
-        }
-    }
-
-    updateScore(score) {
-        if (this.scoreElement) {
-            this.scoreElement.textContent = score;
-        }
-    }
-
-    updateSanity(sanity) {
-        if (this.sanityElement) {
-            this.sanityElement.textContent = sanity;
-        }
-    }
-
-    delay(ms) {
-        return new Promise(resolve => setTimeout(resolve, ms));
-    }
-}

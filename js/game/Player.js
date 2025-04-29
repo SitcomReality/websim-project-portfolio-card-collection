@@ -1,10 +1,10 @@
 import { CONFIG } from '../config/constants.js';
-import { applyOnPlayEffects, applyAuraEffects, applyOnDeathEffects } from './mechanics/abilities.js';
+import { applyOnPlayEffects, applyAuraEffects } from './mechanics/abilities.js';
 
 export class Player {
     constructor(deckManager, uiManager) {
         this.deckManager = deckManager;
-        this.uiManager = uiManager; 
+        this.uiManager = uiManager;
 
         this.deck = [];
         this.hand = [];
@@ -30,7 +30,7 @@ export class Player {
     }
 
     drawStartingHand() {
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < CONFIG.GAME.STARTING_HAND_SIZE; i++) {
             this.drawCard();
         }
         console.log(`Player starting hand drawn: ${this.hand.length} cards.`);
@@ -42,10 +42,15 @@ export class Player {
             console.log(`Player drew: ${drawnCard.project.title}`);
             return true;
         }
+        if (this.hand.length >= CONFIG.GAME.MAX_HAND_CARDS) {
+            this.uiManager?.showToast("Hand is full!", "warning");
+        } else if (this.deck.length === 0) {
+            this.uiManager?.showToast("Deck is empty!", "warning");
+        }
         return false;
     }
 
-    playCard(cardId, gameState, opponent) { 
+    playCard(cardId, gameState, opponent) {
         const cardIndex = this.hand.findIndex(c => c.id === cardId);
         if (cardIndex === -1) {
             console.error(`Player card with ID ${cardId} not found in hand.`);
@@ -56,13 +61,13 @@ export class Player {
 
         if (!cardToPlay.canBePlayed(this.patience)) {
             console.log(`Cannot play ${cardToPlay.project.title}, costs ${cardToPlay.cost}, have ${this.patience} Patience.`);
-            this.uiManager?.animateCardCannotPlay(cardToPlay.id); 
+            this.uiManager?.animateCardCannotPlay(cardToPlay.id);
             return false;
         }
 
         if (this.board.length >= CONFIG.GAME.MAX_BOARD_CARDS) {
             console.log("Player board is full, cannot play more cards.");
-            this.uiManager?.showToast("Board is full!"); 
+            this.uiManager?.showToast("Board is full!", "warning");
             return false;
         }
 
@@ -72,14 +77,14 @@ export class Player {
         console.log(`Player played ${playedCard.project.title}. Patience left: ${this.patience}`);
 
         this.board.push(playedCard);
-        playedCard.canAttack = false; 
+        playedCard.canAttack = false;
 
-        applyOnPlayEffects(playedCard, this.board, opponent.board, gameState, true); 
+        applyOnPlayEffects(playedCard, this.board, opponent.board, gameState, true, this.uiManager);
 
-        applyAuraEffects(this.board);
-        applyAuraEffects(opponent.board);
+        applyAuraEffects(this.board, this.uiManager);
+        applyAuraEffects(opponent.board, this.uiManager);
 
-        return true; 
+        return true;
     }
 
     startTurn() {
@@ -87,7 +92,7 @@ export class Player {
         this.patience = this.maxPatience;
         console.log(`Player Patience: ${this.patience}/${this.maxPatience}`);
 
-        this.drawCard(); 
+        this.drawCard();
 
         this.resetTurnState();
     }
@@ -97,10 +102,10 @@ export class Player {
     }
 
     takeDamage(amount) {
-        if (amount <= 0) return false; 
+        if (amount <= 0) return false;
         this.sanity -= amount;
         console.log(`Player took ${amount} damage. Sanity left: ${this.sanity}`);
-        return this.sanity <= 0; 
+        return this.isDefeated();
     }
 
     healSanity(amount) {
@@ -113,6 +118,10 @@ export class Player {
         if (amount <= 0) return;
         this.score += amount;
         console.log(`Player scored ${amount} points. Total score: ${this.score}`);
+    }
+
+    isDefeated() {
+        return this.sanity <= 0;
     }
 
     getHand() { return [...this.hand]; }

@@ -1,4 +1,4 @@
-import { applyAuraEffects as applyAuraEffectsUtil } from './auras.js'; // Import specific aura logic
+import { applyAuraEffects } from './auras.js'; // Import actual aura logic
 
 /**
  * Applies effects that trigger when a card is played.
@@ -67,8 +67,8 @@ export function applyOnPlayEffects(card, friendlyBoard, enemyBoard, gameState, i
 
     // Apply Auras after immediate play effects
     console.log("Re-applying auras after OnPlay effect.");
-    applyAuraEffectsUtil(friendlyBoard, uiManager); // Apply auras to friendly board
-    applyAuraEffectsUtil(enemyBoard, uiManager); // Apply auras to enemy board
+    applyAuraEffects(friendlyBoard, uiManager); // Apply auras to friendly board
+    applyAuraEffects(enemyBoard, uiManager); // Apply auras to enemy board
 }
 
 /**
@@ -81,6 +81,8 @@ export function applyOnPlayEffects(card, friendlyBoard, enemyBoard, gameState, i
  */
 export async function applyOnDeathEffects(card, enemyBoard, gameEngine, uiManager) {
     const tags = card.tags || [];
+    const cardPowerAtDeath = card.power; // Capture power *before* potential aura removal/stat resets
+
     console.log(`Applying OnDeath effects for ${card.project.title}`);
 
     // Test: Deal damage equal to this card's power to a random enemy
@@ -88,7 +90,8 @@ export async function applyOnDeathEffects(card, enemyBoard, gameEngine, uiManage
         const validTargets = enemyBoard.filter(c => !c.isStealthed); // Can't target stealthed
         if (validTargets.length > 0) {
             const target = validTargets[Math.floor(Math.random() * validTargets.length)];
-            const damageDealt = card.power; // Power before stats reset
+            const damageDealt = cardPowerAtDeath; // Use captured power
+
              if (damageDealt > 0) {
                 console.log(`${card.project.title} (Test Deathrattle) dealing ${damageDealt} damage to ${target.project.title}.`);
                 // Potential animation before damage?
@@ -104,7 +107,7 @@ export async function applyOnDeathEffects(card, enemyBoard, gameEngine, uiManage
                      // We don't remove the target from enemyBoard here; cleanupBoard handles it.
                 }
              } else {
-                  console.log(`${card.project.title} (Test Deathrattle) triggered, but card had 0 power.`);
+                  console.log(`${card.project.title} (Test Deathrattle) triggered, but card had 0 power at death.`);
              }
         } else {
              console.log(`${card.project.title} (Test Deathrattle) triggered, but no valid enemy targets.`);
@@ -115,6 +118,5 @@ export async function applyOnDeathEffects(card, enemyBoard, gameEngine, uiManage
     // Add other death effects here...
 }
 
-// Moved aura logic to its own file: js/game/mechanics/auras.js
-// Exporting the functions from here for compatibility with existing imports
-export { applyAuraEffectsUtil as applyAuraEffects };
+// Exporting the function from auras.js
+export { applyAuraEffects };

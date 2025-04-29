@@ -5,6 +5,7 @@ import { Player } from './Player.js';
 import { Opponent } from './Opponent.js';
 import { TurnManager } from './TurnManager.js';
 import { CombatResolver } from './mechanics/combat.js'; // Import actual combat resolver
+import { OpponentAI } from './OpponentAI.js'; // Opponent AI is now separate
 
 export class GameEngine {
     constructor(projects, uiManager) {
@@ -32,14 +33,17 @@ export class GameEngine {
                 showCombatEnd: () => console.log("UI (Dummy): Combat End"),
                 showGameOver: (winner) => console.log(`UI (Dummy): Game Over! Winner: ${winner}`),
                 delay: async (ms) => new Promise(resolve => setTimeout(resolve, ms)),
-                cardElements: new Map() // Add the map to the dummy as well
+                updateUI: () => console.log("Dummy UI Update Called"), // Add dummy updateUI
+                updateGameControls: () => console.log("Dummy Update Game Controls Called"),
+                cardElements: new Map()
             };
         }
 
         this.gameState = new GameState();
         this.deckManager = new DeckManager();
         this.player = new Player(this.deckManager, this.uiManager);
-        this.opponent = new Opponent(this.deckManager, this.uiManager);
+        // Pass 'this' (the engine instance) to Opponent so it can pass it to OpponentAI
+        this.opponent = new Opponent(this.deckManager, this.uiManager, this);
 
         // Pass the *actual* CombatResolver to TurnManager
         this.combatResolver = new CombatResolver(this, this.uiManager); // Pass gameEngine instance
@@ -47,9 +51,8 @@ export class GameEngine {
 
 
         // Give components references to the engine for broader actions if needed
-        this.turnManager.gameEngine = this;
-        this.player.gameEngine = this;
-        this.opponent.gameEngine = this;
+        // TurnManager already gets refs in constructor
+        this.player.gameEngine = this; // Player might need engine context for complex effects later
 
     }
 
@@ -76,10 +79,10 @@ export class GameEngine {
 
     playCard(cardId) {
         if (!this.gameState.isPlayerCurrentTurn() || this.gameState.isGameOver()) return false;
-        // Pass opponent board reference for potential targeting in effects
+        // Pass opponent reference for potential targeting in effects
         const played = this.player.playCard(cardId, this.gameState, this.opponent);
         if (played) {
-            // UI update should be triggered by the caller (Gameplay.js)
+            // UI update should be triggered by the caller (Gameplay.js) after successful play
              return true;
         }
          return false;
@@ -90,9 +93,8 @@ export class GameEngine {
         // TurnManager now handles the async flow including opponent turn and combat
         this.turnManager.playerEndTurn().then(() => {
              // Update UI after the entire turn sequence (opponent + combat) is complete
-             // This might be better handled by TurnManager calling a general update function via UIManager
-             console.log("Async turn sequence completed.");
-              this.uiManager?.updateUI?.(); // Example: If UIManager had a general update method
+             // TurnManager calls uiManager.updateUI and uiManager.updateGameControls internally now
+             console.log("Async turn sequence completed via TurnManager.");
         }).catch(error => {
             console.error("Error during turn sequence:", error);
             // Handle potential errors during the turn
@@ -116,8 +118,8 @@ export class GameEngine {
             patience: this.player.getPatience(),
             maxPatience: this.player.getMaxPatience(),
             score: this.player.getScore(),
-            hand: this.player.getHand(),
-            board: this.player.getBoard(),
+            hand: this.player.getHand(), // Get shallow copies
+            board: this.player.getBoard(), // Get shallow copies
             deckCount: this.player.deck.length,
             discardCount: this.player.discardPile.length,
         };
@@ -130,8 +132,8 @@ export class GameEngine {
             patience: this.opponent.getPatience(),
             maxPatience: this.opponent.getMaxPatience(),
             handCount: this.opponent.hand.length, // Use hand count
-            // hand: this.opponent.getHand(), // Don't expose opponent's hand cards directly
-            board: this.opponent.getBoard(), // Expose opponent's board
+            // hand: [], // Don't expose opponent's hand cards
+            board: this.opponent.getBoard(), // Expose opponent's board (shallow copy)
             deckCount: this.opponent.deck.length,
             discardCount: this.opponent.discardPile.length,
         };

@@ -1,10 +1,13 @@
 import { CONFIG } from '../config/constants.js';
 import { applyOnPlayEffects, applyAuraEffects } from './mechanics/abilities.js';
+import { OpponentAI } from './OpponentAI.js'; 
 
 export class Opponent {
-    constructor(deckManager, uiManager) {
+    constructor(deckManager, uiManager, gameEngine) { 
         this.deckManager = deckManager;
-        this.uiManager = uiManager; 
+        this.uiManager = uiManager;
+        this.gameEngine = gameEngine; 
+        this.ai = new OpponentAI(this.gameEngine, this.uiManager); 
 
         this.deck = [];
         this.hand = [];
@@ -26,7 +29,7 @@ export class Opponent {
     }
 
     drawStartingHand() {
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < CONFIG.GAME.STARTING_HAND_SIZE; i++) { 
             this.drawCard();
         }
         console.log(`Opponent starting hand drawn: ${this.hand.length} cards.`);
@@ -53,58 +56,14 @@ export class Opponent {
         this.board.forEach(card => card.resetTurn());
     }
 
-    async performTurnActions(gameState, player, combatResolver) { 
-        console.log("Opponent AI thinking...");
-        await this.uiManager?.delay(500); 
-
-        let playedCardThisTurn = false;
-        let potentialPlays = this.hand
-            .filter(card => card.canBePlayed(this.patience) && this.board.length < CONFIG.GAME.MAX_BOARD_CARDS)
-            .sort((a, b) => a.cost - b.cost); 
-
-        while (potentialPlays.length > 0) {
-            const cardToPlay = potentialPlays[0]; 
-
-            if (cardToPlay.canBePlayed(this.patience) && this.board.length < CONFIG.GAME.MAX_BOARD_CARDS) {
-                console.log(`Opponent plays ${cardToPlay.project.title} (Cost: ${cardToPlay.cost})`);
-
-                const cardIndex = this.hand.findIndex(c => c.id === cardToPlay.id);
-                const playedCard = this.hand.splice(cardIndex, 1)[0];
-                this.board.push(playedCard);
-                playedCard.canAttack = false; 
-
-                this.patience -= playedCard.cost;
-
-                await this.uiManager?.animateOpponentPlayCard(playedCard);
-
-                applyOnPlayEffects(playedCard, this.board, player.board, gameState, false); 
-
-                applyAuraEffects(this.board);
-                applyAuraEffects(player.board);
-
-                playedCardThisTurn = true;
-
-                potentialPlays = this.hand
-                    .filter(card => card.canBePlayed(this.patience) && this.board.length < CONFIG.GAME.MAX_BOARD_CARDS)
-                    .sort((a, b) => a.cost - b.cost);
-
-                await this.uiManager?.delay(500); 
-
-            } else {
-                break; 
-            }
-        }
-
-        if (!playedCardThisTurn) {
-            console.log("Opponent couldn't play any cards.");
-        }
-        await this.uiManager?.delay(500); 
-
-        console.log("--- Opponent Turn End (AI Actions Complete) ---");
+    async performTurnActions() {
+        await this.ai.executeTurn(); 
     }
 
     getHand() { return [...this.hand]; }
     getBoard() { return [...this.board]; }
     getPatience() { return this.patience; }
     getMaxPatience() { return this.maxPatience; }
+    getDeck() { return [...this.deck]; } 
+    getDiscardPile() { return [...this.discardPile]; } 
 }
