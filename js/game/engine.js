@@ -48,7 +48,8 @@ export class GameEngine {
 
         // Pass the *actual* CombatResolver to TurnManager
         this.combatResolver = new CombatResolver(this, this.uiManager); // Pass gameEngine instance
-        this.turnManager = new TurnManager(this.gameState, this.player, this.opponent, this.uiManager, this.combatResolver); // Pass resolver
+        // Pass gameEngine reference to TurnManager as well
+        this.turnManager = new TurnManager(this.gameState, this.player, this.opponent, this.uiManager, this.combatResolver, this);
 
         // Give components references to the engine for broader actions if needed
         this.player.gameEngine = this; // Player might need engine context for complex effects later
@@ -102,11 +103,8 @@ export class GameEngine {
     endTurn() {
         if (!this.gameState.isPlayerCurrentTurn() || this.gameState.isGameOver() || !this.gameHasStarted) return;
         // TurnManager now handles the async flow including opponent turn and combat
-        this.turnManager.playerEndTurn().then(() => {
-             // Update UI after the entire turn sequence (opponent + combat) is complete
-             // TurnManager calls uiManager.updateUI and uiManager.updateGameControls internally now
-             console.log("Async turn sequence completed via TurnManager.");
-        }).catch(error => {
+        // It will call updateUI and updateGameControls internally when appropriate
+        this.turnManager.playerEndTurn().catch(error => {
             console.error("Error during turn sequence:", error);
             // Handle potential errors during the turn
         });

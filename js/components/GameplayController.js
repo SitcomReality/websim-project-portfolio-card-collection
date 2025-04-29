@@ -50,7 +50,7 @@ export class GameplayController {
         if (drew) {
             this.uiManager.gameplayUpdater();
         } else {
-            // UIManager should show toasts for specific reasons (hand full, fatigue)
+            // UI Manager shows toasts for specific reasons (hand full, fatigue)
             // No generic toast needed here unless drawCard returns a specific error message
         }
     }
@@ -95,6 +95,7 @@ export class GameplayController {
 
     // Updates button visibility and disabled states based on game state
     updateGameControls(gameState) {
+         // Check if critical elements are missing
          if (!this.beginButton || !this.drawButton || !this.endTurnButton || !this.restartButton || !this.inGameControlsContainer || !this.playerHandElement || !this.playerBoardElement || !this.opponentBoardElement) return;
 
         const gameHasStarted = gameState.gameHasStarted; // True if game has begun (even if over)
