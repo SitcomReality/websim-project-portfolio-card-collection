@@ -132,6 +132,7 @@
     padding: var(--spacing-xs);
     min-height: 80px; 
     max-height: 80px;
+    color: var(--dark-color);
 }
 
 .card-footer {
