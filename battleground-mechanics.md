@@ -221,122 +221,350 @@ This document outlines the incremental steps to implement the defined mechanics 
 2.  **Balance:** Adjust base stats, costs, ability effects, starting Sanity, and Patience gain as needed for a reasonable difficulty curve and engaging gameplay.
 3.  **Improve UI/UX:** Add visual cues for stealth, shield, low sanity, etc. Ensure animations are clear and don't take too long.
 
+```javascript
+// js/game/GameCard.js
+export class GameCard {
+    constructor(project) {
+        this.project = project;
+        this.id = project.id;
+        this.tags = project.tags || [];
+        this.category = project.category;
 
+        this.basePower = this.calculateBasePower(this.category);
+        this.baseHealth = this.calculateBaseHealth(this.category);
+        this.power = this.basePower;
+        this.health = this.baseHealth;
+        this.maxHealth = this.baseHealth;
+        this.cost = this.calculateCost(this.tags);
 
+        this.hasShield = false;
+        this.isStealthed = false;
+        this.canAttack = true;
+        this.ability = project.gameAttributes?.ability || '';
+    }
 
+    calculateBasePower(category) {
+        const baseStats = {
+            Games: { attack: 1, health: 1 },
+            Tools: { attack: 2, health: 1 },
+            Motley: { attack: 1, health: 2 },
+            Informational: { attack: 2, health: 2 }
+        };
 
-# Battleground Mechanics: Incremental Update Plan
-This document describes a step-by-step process to evolve the existing battleground (gameplay) system. Each step focuses on adding one small, testable piece of functionality and splitting it into the smallest logical modules/files.
+        return category ? baseStats[category]?.attack || 1 : 1;
+    }
 
----
+    calculateBaseHealth(category) {
+        const baseStats = {
+            Games: { attack: 1, health: 1 },
+            Tools: { attack: 2, health: 1 },
+            Motley: { attack: 1, health: 2 },
+            Informational: { attack: 2, health: 2 }
+        };
 
-## 1. Create a battleground-specific configuration
-1. Create `js/config/battlegroundConfig.js`  
-   - Export an object that defines:
-     - `DEFAULT_COST = 2`
-     - `COST_PER_TAG = 1`
-     - `BASE_STATS = { Games: {atk:1, hp:1}, Tools:{atk:2, hp:1}, Motley:{atk:1, hp:2}, Informational:{atk:2, hp:2} }`
-     - A list of recognized tags and their effect hooks (names only).
+        return category ? baseStats[category]?.health || 1 : 1;
+    }
 
-2. Import this in your main engine modules once it's ready.
+    calculateCost(tags) {
+        const defaultCost = 2;
+        const tagCost = tags.length;
 
----
+        return defaultCost + tagCost;
+    }
 
-## 2. Extract cost‐calculation into its own module
-1. Create `js/game/mechanics/costCalculator.js`  
-   - Export `function computeCost(tags: string[]): number`:
-js
-2. Update `GameCard` constructor (in `js/game/GameCard.js` or a new subclass) to call `computeCost(project.tags)` instead of using a hard-coded cost.
+    takeDamage(amount) {
+        if (this.hasShield) {
+            this.hasShield = false;
+            return false; // Card not destroyed, shield absorbed damage
+        }
 
----
+        this.health -= amount;
+        return this.health <= 0; // Return true if card is destroyed
+    }
 
-## 3. Define tag‐effect hooks
-1. Create `js/game/mechanics/tagEffects.js`  
-   - Export named handlers for each tag, e.g. `onPlay_WIP(engine, card)`, `onDeath_Test(engine, card)`, etc.
-   - Each handler implements only that single effect.
-2. Export a map/object:
-js
----
+    attack() {
+        this.canAttack = false;
+        this.isStealthed = false; // Lose stealth after attacking
+    }
 
-## 4. Wire tag effects into the play/death lifecycle
-1. Refactor your game engine to emit lifecycle events:
-   - `engine.emit('cardPlayed', card)`
-   - `engine.emit('cardDied', card, killer)`
-2. Install or create a minimal EventEmitter in `js/game/utils/EventBus.js`.
-3. In your central engine file (`js/game/engine.js`):
-   - After placing a card on board, fire `'cardPlayed'`.
-   - After a card’s health drops to 0, fire `'cardDied'`.
-4. In a new bootstrap module `js/game/BattlegroundSetup.js`:
-   - Import `TAG_HANDLERS` and subscribe to your bus:
-js
----
+    buff(powerIncrease, healthIncrease) {
+        this.power += powerIncrease;
+        this.health += healthIncrease;
+        this.maxHealth += healthIncrease;
+    }
 
-## 5. Add base stats to each card on creation
-1. Create or update module `js/game/mechanics/baseStats.js`:
-js
-2. In `GameCard` constructor (or a factory in `js/game/GameCardFactory.js`), call `applyBaseStats(this)` before any tag buffs.
+    resetTurn() {
+        this.canAttack = true;
+    }
+}
 
----
+// js/game/mechanics/abilities.js
+export function applyOnPlayEffects(card, board, gameEngine) {
+    const tags = card.tags || [];
 
-## 6. Update your UI templates and CSS
-1. **Template**: Modify `index.html`’s `<template id="card-template">`:
-   - Move `.card-cost` into card-front bottom-center (between category + button).
-2. **CSS**:
-   - Create `css/components/card-cost.css`:
-css
-3. Import it in `css/main.css`.
+    if (tags.includes('WIP')) {
+        const otherCards = board.filter(c => c.id !== card.id);
+        if (otherCards.length > 0) {
+            const randomCard = otherCards[Math.floor(Math.random() * otherCards.length)];
+            randomCard.buff(1, 1);
+        }
+    }
 
----
+    if (tags.includes('Complete')) {
+        card.hasShield = true;
+    }
 
-## 7. Factor opponent AI into its own module
-1. Create directory `js/game/ai/` with `OpponentAI.js`.  
-   - Export a class `OpponentAI` with method `takeTurn(engine)`.  
-   - For now: sort hand by cost ascending, play as many cards as budget allows.
-2. Inject `OpponentAI` into `GameEngine` or into a new orchestrator.
+    if (tags.includes('Abandonware')) {
+        card.isStealthed = true;
+    }
 
----
+    if (tags.includes('Recommended')) {
+        board.forEach(c => {
+            if (c.id !== card.id) c.buff(1, 0);
+        });
+    }
 
-## 8. Extract combat resolution into a combat phase module
-1. Create `js/game/combat/CombatPhase.js`:
-   - Export `async function runCombatPhase(engine, uiCallbacks)`:
-     1. Decide first attacker.
-     2. Loop turns: pick random attacker and defender, apply damage, await UI animation callback.
-     3. Once one side empty, handle direct hits and score/sanity adjustments.
-2. Factor helper functions:
-   - `chooseFirstAttacker(boards)`
-   - `resolveSingleAttack(attacker, defender)`
-   - `finalDirectAttack(remainingCards, targetPlayer)`
+    if (tags.includes('Updated')) {
+        board.forEach(c => {
+            if (c.id !== card.id) c.buff(0, 1);
+        });
+    }
+}
 
----
+// js/game/mechanics/combat.js
+export class CombatResolver {
+    constructor(gameEngine, uiManager) {
+        this.gameEngine = gameEngine;
+        this.uiManager = uiManager;
+    }
 
-## 9. Build a game-loop orchestration module
-1. Create `js/game/GameLoop.js`:
-   - Export `async function playRound(engine, opponentAI, ui)`:
-     1. `await opponentAI.takeTurn(engine)`
-     2. `await ui.waitForPlayerEndTurn()`
-     3. `await runCombatPhase(engine, ui)`
-     4. Check engine.sanity → end or loop
-2. Caller (`js/components/Gameplay.js`) calls into `playRound()` instead of directly into engine methods.
+    async resolveCombat(playerBoard, opponentBoard) {
+        if (playerBoard.length === 0 && opponentBoard.length === 0) {
+            return; // No combat to resolve
+        }
 
----
+        let playerTurn = playerBoard.length >= opponentBoard.length;
+        if (playerBoard.length === opponentBoard.length) {
+            playerTurn = Math.random() < 0.5;
+        }
 
-## 10. Hook up UI animations and callbacks
-1. In `js/components/Gameplay.js`:
-   - Provide UI hooks: `ui.animatePlay(cardEl)`, `ui.animateAttack(attEl, defEl)`, `ui.animateDeath(cardEl)`, `ui.animateDirectHit(...)`.
-2. Pass these hooks into `playRound(..., ui)`.
-3. Create CSS keyframes in `css/animations/combat.css` and import them.
+        while (playerBoard.length > 0 && opponentBoard.length > 0) {
+            if (playerTurn) {
+                await this.performAttack(playerBoard, opponentBoard);
+            } else {
+                await this.performAttack(opponentBoard, playerBoard);
+            }
 
----
+            playerTurn = !playerTurn;
+        }
 
-## 11. Update turn management & resources
-1. In `battlegroundConfig.js`: add `STARTING_PATIENCE = 3`, `PATIENCE_PER_TURN = 1`, `MAX_PATIENCE = 10`.
-2. Adjust engine’s `startGame()` to use these.
-3. In UI, update patience display with start/mid/end values.
+        if (playerBoard.length > 0 && opponentBoard.length === 0) {
+            await this.directAttack(playerBoard, false);
+        } else if (opponentBoard.length > 0 && playerBoard.length === 0) {
+            await this.directAttack(opponentBoard, true);
+        }
+    }
 
----
+    async performAttack(attackerBoard, defenderBoard) {
+        const validDefenders = defenderBoard.filter(card => !card.isStealthed);
 
-## 12. Incorporate score tracking and high-score submission
-1. Extend engine state with `score = 0`.
-2. In `CombatPhase`, whenever opponent is directly attacked, `engine.score += damage`.
-3. At game over, emit `'gameOver'` event with score.  
-4. In `js/components/Gameplay.js`, listen for `'gameOver'` and call a new `HighScore.submit(score)` (stub in `js/utils/highScore.js`).
+        if (validDefenders.length === 0) {
+            return; // No valid targets
+        }
+
+        const validAttackers = attackerBoard.filter(card => card.canAttack);
+        if (validAttackers.length === 0) {
+            return; // No cards can attack
+        }
+
+        const attacker = validAttackers[Math.floor(Math.random() * validAttackers.length)];
+        const defender = validDefenders[Math.floor(Math.random() * validDefenders.length)];
+
+        await this.uiManager.animateAttack(attacker, defender);
+
+        const attackerDestroyed = defender.takeDamage(attacker.power);
+        const defenderDestroyed = attacker.takeDamage(defender.power);
+
+        attacker.attack();
+
+        if (attackerDestroyed) {
+            await this.handleDestroyedCard(defender, defenderBoard, attackerBoard);
+        }
+
+        if (defenderDestroyed) {
+            await this.handleDestroyedCard(attacker, attackerBoard, defenderBoard);
+        }
+
+        await new Promise(resolve => setTimeout(resolve, 500));
+    }
+
+    async handleDestroyedCard(card, board, opponentBoard) {
+        applyOnDeathEffects(card, opponentBoard, this.gameEngine);
+
+        const index = board.findIndex(c => c.id === card.id);
+        if (index !== -1) {
+            board.splice(index, 1);
+        }
+
+        await this.uiManager.animateCardDestroyed(card);
+
+        applyAuraEffects(board);
+    }
+
+    async directAttack(board, attackingPlayer) {
+        let totalDamage = board.reduce((sum, card) => sum + card.power, 0);
+
+        await this.uiManager.animateDirectAttack(board, attackingPlayer);
+
+        if (attackingPlayer) {
+            this.gameEngine.takeDamage(totalDamage);
+        } else {
+            this.gameEngine.addScore(totalDamage);
+        }
+    }
+}
+
+// js/game/opponentAI.js
+export class OpponentAI {
+    constructor(gameEngine) {
+        this.gameEngine = gameEngine;
+    }
+
+    async executeTurn() {
+        const { opponentHand, opponentBoard, opponentPatience } = this.gameEngine;
+
+        const playableCards = [...opponentHand]
+            .filter(card => card.cost <= opponentPatience)
+            .sort((a, b) => a.cost - b.cost);
+
+        for (const card of playableCards) {
+            if (card.cost <= this.gameEngine.opponentPatience && opponentBoard.length < this.gameEngine.MAX_BOARD_CARDS) {
+                const index = opponentHand.findIndex(c => c.id === card.id);
+                if (index !== -1) {
+                    const playedCard = opponentHand.splice(index, 1)[0];
+
+                    this.gameEngine.opponentPatience -= playedCard.cost;
+
+                    opponentBoard.push(playedCard);
+
+                    applyOnPlayEffects(playedCard, opponentBoard, this.gameEngine);
+                    applyAuraEffects(opponentBoard);
+
+                    await this.gameEngine.uiManager.animateOpponentPlayCard(playedCard);
+                }
+            }
+        }
+
+        if (opponentHand.length < this.gameEngine.MAX_HAND_CARDS) {
+            this.gameEngine.drawOpponentCard();
+        }
+    }
+}
+
+// js/game/UIManager.js
+export class UIManager {
+    constructor() {
+        this.playerBoardElement = document.getElementById('player-board');
+        this.opponentBoardElement = document.getElementById('opponent-side');
+        this.scoreElement = document.getElementById('score-value');
+        this.sanityElement = document.getElementById('sanity-value');
+    }
+
+    getCardElement(card, isOpponent = false) {
+        const container = isOpponent ? this.opponentBoardElement : this.playerBoardElement;
+        return container.querySelector(`[data-card-id="${card.id}"]`);
+    }
+
+    async animateAttack(attacker, defender) {
+        const attackerEl = this.getCardElement(attacker, false);
+        const defenderEl = this.getCardElement(defender, true);
+
+        if (!attackerEl || !defenderEl) return;
+
+        attackerEl.classList.add('attacking');
+        await this.delay(250);
+
+        defenderEl.classList.add('hit');
+
+        this.updateCardStats(attacker);
+        this.updateCardStats(defender);
+
+        await this.delay(500);
+
+        attackerEl.classList.remove('attacking');
+        defenderEl.classList.remove('hit');
+    }
+
+    async animateCardDestroyed(card) {
+        const cardEl = this.getCardElement(card);
+        if (!cardEl) return;
+
+        cardEl.classList.add('destroyed');
+        await this.delay(800);
+
+        if (cardEl.parentNode) {
+            cardEl.parentNode.removeChild(cardEl);
+        }
+    }
+
+    async animateDirectAttack(board, attackingPlayer) {
+        const boardEl = attackingPlayer ? this.opponentBoardElement : this.playerBoardElement;
+        const cardElements = boardEl.querySelectorAll('.card');
+
+        for (const el of cardElements) {
+            el.classList.add('direct-attacking');
+        }
+
+        await this.delay(600);
+
+        for (const el of cardElements) {
+            el.classList.remove('direct-attacking');
+        }
+
+        if (attackingPlayer) {
+            this.updateSanity();
+        } else {
+            this.updateScore();
+        }
+    }
+
+    async animateOpponentPlayCard(card) {
+        await this.delay(300);
+    }
+
+    updateCardStats(card) {
+        const cardEl = this.getCardElement(card);
+        if (!cardEl) return;
+
+        const powerEl = cardEl.querySelector('.card-game-power');
+        const healthEl = cardEl.querySelector('.card-game-health');
+
+        if (powerEl) {
+            powerEl.textContent = card.power;
+            powerEl.classList.add('stat-changed');
+            setTimeout(() => powerEl.classList.remove('stat-changed'), 500);
+        }
+
+        if (healthEl) {
+            healthEl.textContent = card.health;
+            healthEl.classList.add('stat-changed');
+            setTimeout(() => healthEl.classList.remove('stat-changed'), 500);
+        }
+    }
+
+    updateScore(score) {
+        if (this.scoreElement) {
+            this.scoreElement.textContent = score;
+        }
+    }
+
+    updateSanity(sanity) {
+        if (this.sanityElement) {
+            this.sanityElement.textContent = sanity;
+        }
+    }
+
+    delay(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+}
