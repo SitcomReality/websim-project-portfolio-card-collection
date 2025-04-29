@@ -34,7 +34,7 @@
     margin-bottom: var(--spacing-md);
 }
 
-.opponent-side, .player-side {
+.opponent-board, .player-side {
     display: flex;
     flex-direction: column;
     gap: var(--spacing-sm);
@@ -87,4 +87,3 @@
 /* Hover effect specific to gameplay cards */
 /* Note: This part was not fully specified in the plan, 
          so it's left as is for now. 
-.board .card- 
