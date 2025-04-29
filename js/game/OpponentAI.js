@@ -1,4 +1,4 @@
-import { applyOnPlayEffects, applyAuraEffects } from './mechanics/abilities.js';
+import { applyOnPlayEffects, applyAuraEffects } from './mechanics/abilities.js'; 
 
 export class OpponentAI {
     constructor(gameEngine, uiManager) {
@@ -7,62 +7,54 @@ export class OpponentAI {
     }
 
     async executeTurn() {
-        console.log("--- Opponent Turn Start ---");
-        const opponentState = this.gameEngine.getOpponentState();
-        const hand = opponentState.hand;
-        const board = opponentState.board;
-        let patience = opponentState.patience;
+        console.log("--- Opponent AI: Starting Turn Actions ---");
+        const opponent = this.gameEngine.opponent; 
+        const playerBoard = this.gameEngine.getPlayerState().board; 
+        const gameState = this.gameEngine.gameState; 
         const maxBoardSize = this.gameEngine.CONFIG.GAME.MAX_BOARD_CARDS;
 
-        // Simple AI: Play cheapest playable cards first
+        let availablePatience = opponent.getPatience();
+        let opponentHand = opponent.getHand(); 
+        let opponentBoard = opponent.getBoard(); 
         let playedCardThisTurn = false;
-        let potentialPlays = hand
-            .filter(card => card.canBePlayed(patience) && board.length < maxBoardSize)
-            .sort((a, b) => a.cost - b.cost); // Sort by cost ascending
+
+        let potentialPlays = opponentHand
+            .filter(card => card.canBePlayed(availablePatience) && opponentBoard.length < maxBoardSize)
+            .sort((a, b) => a.cost - b.cost); 
+
+        console.log(`Opponent AI: Found ${potentialPlays.length} potential plays with ${availablePatience} patience.`);
 
         while (potentialPlays.length > 0) {
-            const cardToPlay = potentialPlays[0]; // Get the cheapest
+            const cardToPlay = potentialPlays[0]; 
 
-            if (cardToPlay.cost <= patience && board.length < maxBoardSize) {
-                console.log(`Opponent plays ${cardToPlay.project.title} (Cost: ${cardToPlay.cost})`);
+            console.log(`Opponent AI: Attempting to play ${cardToPlay.project.title} (Cost: ${cardToPlay.cost})`);
 
-                // Move card from hand to board
-                const cardIndex = hand.findIndex(c => c.id === cardToPlay.id);
-                const playedCard = hand.splice(cardIndex, 1)[0];
-                board.push(playedCard);
+            const playSuccess = await opponent.playCard(cardToPlay.id);
 
-                // Deduct cost
-                patience -= playedCard.cost;
-                this.gameEngine.opponent.patience = patience; // Update engine state
-
-                // Trigger UI update/animation
-                await this.uiManager?.animateOpponentPlayCard?.(playedCard);
-
-                // Apply play effects
-                applyOnPlayEffects(playedCard, board, this.gameEngine.getPlayerState().board, this.gameEngine.gameState, false);
-
-                // Re-apply auras
-                applyAuraEffects(board);
-                applyAuraEffects(this.gameEngine.getPlayerState().board);
-
+            if (playSuccess) {
+                console.log(`Opponent AI: Successfully played ${cardToPlay.project.title}.`);
                 playedCardThisTurn = true;
 
-                // Re-evaluate potential plays as board/patience changed
-                potentialPlays = hand
-                    .filter(card => card.canBePlayed(patience) && board.length < maxBoardSize)
+                availablePatience = opponent.getPatience(); 
+                opponentHand = opponent.getHand(); 
+                opponentBoard = opponent.getBoard(); 
+
+                potentialPlays = opponentHand
+                    .filter(card => card.canBePlayed(availablePatience) && opponentBoard.length < maxBoardSize)
                     .sort((a, b) => a.cost - b.cost);
 
-                await this.uiManager?.delay?.(500); // Pause between plays
+                await this.uiManager?.delay?.(600); 
 
             } else {
-                break; // Cannot afford or board full
+                 console.warn(`Opponent AI: Play failed for ${cardToPlay.project.title}. Removing from potential plays.`);
+                 potentialPlays.shift();
             }
         }
 
         if (!playedCardThisTurn) {
-            console.log("Opponent couldn't play any cards.");
+            console.log("Opponent AI: Couldn't play any cards this turn.");
         }
 
-        console.log("--- Opponent Turn End (AI Actions Complete) ---");
+        console.log("--- Opponent AI: Turn Actions Complete ---");
     }
 }
