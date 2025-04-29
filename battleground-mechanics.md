@@ -76,23 +76,24 @@ Represent the player and the AI opponent.
 *   ✅ `drawStartingHand`, `drawCard`: Manages drawing, handles hand limit and fatigue (logged).
 *   ✅ `startTurn`: Gains resources, draws card, resets card attack states.
 *   ✅ `performTurnActions`: Delegates to `OpponentAI.executeTurn`.
-*   ✅ `playCard`: **(Refactored)** Method for the opponent to play a card. Handles validation, state change, cost deduction, triggers animation, play effects, and auras internally. Returns success/failure.
+*   ✅ `playCard`: Method for the opponent to play a card. Handles validation, state change, cost deduction, triggers animation, play effects, and auras internally. Returns success/failure.
 *   ✅ `triggerEndOfTurnEffects`: Calls `applyEndOfTurnEffects` for the opponent's board.
 *   ✅ `restorePatience`: Modifies opponent resources.
 
-## 4. Opponent AI (`js/game/OpponentAI.js`) ✅ (Refactored) ⏳ (Needs Enhancement)
+## 4. Opponent AI (`js/game/OpponentAI.js`) 🟡 (Basic Scoring Implemented) ⏳ (Needs More Enhancement)
 
 Determines the opponent's actions.
 
 *   ✅ `executeTurn`: Contains the logic for the opponent's turn.
-*   ✅ Basic Logic: Finds cheapest playable cards and plays them sequentially until resources/board space run out.
-*   ✅ Correctly identifies playable cards based on cost and board space.
-*   ✅ **(Refactored)** Now correctly calls `this.gameEngine.opponent.playCard(cardId)` instead of manipulating state directly. Handles the loop based on the success/failure of the playCard call.
-*   ⏳ **Needs Enhancement (Future):** The current AI logic is very basic (play cheapest). Future enhancements could include:
-    *   Considering card effects/synergies.
-    *   Prioritizing removal or board control.
-    *   Holding back cards strategically.
-    *   Trading minions effectively during combat decisions (currently combat is random).
+*   ✅ **(Improved)** Implements a basic scoring system (`scoreCardPlay`) to evaluate playable cards based on stats, cost, effects (damage, draw, buffs), defensive value, and board presence.
+*   ✅ Plays the highest-scoring playable card first.
+*   ✅ Continues playing cards if resources/space allow, re-evaluating the best play each time.
+*   ✅ Correctly calls `this.gameEngine.opponent.playCard(cardId)`.
+*   ⏳ **Needs Enhancement (Future):** The current AI logic is improved but still relatively simple. Future enhancements could include:
+    *   More sophisticated evaluation of card effects/synergies (e.g., checking specific targets for buffs/damage).
+    *   Prioritizing removal of high-threat player minions.
+    *   Holding back cards strategically (e.g., saving removal for bigger threats).
+    *   Improving combat decisions (currently combat target selection is random in `CombatResolver`).
 
 ## 5. Card Mechanics (`js/game/mechanics/`) ✅
 
@@ -125,13 +126,12 @@ Manage the visual presentation and user interaction for the game.
 *   ✅ `GameplayRenderer`: Renders the player hand, player board, and opponent board based on game state. Creates/updates/removes card elements using `Card.js`. Updates card visuals (stats, playable status).
 *   ✅ `GameplayController`: Handles user input events (draw, end turn, restart, play card click). Calls corresponding `GameEngine` methods. Updates button/interaction states based on game state.
 
-## Summary & Next Steps for Opponent AI
+## Summary & Next Steps
 
-The core game loop, turn structure, player actions, and basic combat are implemented. The opponent AI now correctly delegates play actions to the `Opponent` class, improving the code structure.
+The core game loop, turn structure, player actions, and basic combat are implemented. The opponent AI now uses a simple scoring mechanism to prioritize plays beyond just the cheapest card, making it slightly more strategic.
 
-1.  **Refactor `OpponentAI.js` and `Opponent.js`:** ✅ Completed. The AI now calls `opponent.playCard()`.
-2.  **Enhance AI Logic (Future):** Improve the `OpponentAI.executeTurn` logic beyond simply playing the cheapest card. This remains the next major area for gameplay improvement.
-
-
-
+1.  **Refactor `OpponentAI.js` and `Opponent.js`:** ✅ Completed.
+2.  **Implement Basic AI Scoring:** ✅ Completed. AI now scores plays based on stats, cost, effects, etc.
+3.  **Enhance AI Logic (Future):** Improve the `OpponentAI.executeTurn` scoring or add more complex decision-making (e.g., target prioritization, saving cards).
+4.  **Improve Combat AI (Future):** Enhance `CombatResolver` or add AI logic to choose attack targets more intelligently instead of randomly.
 
