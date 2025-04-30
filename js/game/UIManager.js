@@ -1,4 +1,5 @@
 import { AttackAnimation } from './ui/AttackAnimation.js'; // Import the new AttackAnimation class
+import { FloatingText } from './ui/FloatingText.js'; // Import FloatingText
 
 export class UIManager {
     constructor() {
@@ -14,6 +15,7 @@ export class UIManager {
         this.endTurnButton = document.getElementById('end-turn');
         this.restartButton = document.getElementById('restart-game');
         this.battlefieldElement = document.querySelector('.battlefield'); // Get battlefield for animation container
+        this.floatingTextContainer = null; // Will be created if needed
 
         // Validate essential elements - including score now
         if (!this.playerBoardElement || !this.opponentBoardElement || !this.playerHandElement ||
@@ -37,6 +39,9 @@ export class UIManager {
 
         // Instantiate AttackAnimation
         this.attackAnimation = new AttackAnimation(this.battlefieldElement);
+
+        // Create container for floating text relative to battlefield
+        this.createFloatingTextContainer();
     }
 
     // --- UTILITY ---
@@ -49,7 +54,7 @@ export class UIManager {
         return this.cardElements.get(card.instanceId);
     }
 
-    registerCardElement(cardInstanceId, element) { 
+    registerCardElement(cardInstanceId, element) {
         if (!element) {
             console.error(`Attempted to register null element for card instance ID: ${cardInstanceId}`);
             return;
@@ -58,11 +63,11 @@ export class UIManager {
              console.error("Attempted to register card element with null/undefined instanceId", element);
              return;
         }
-        element.dataset.cardInstanceId = cardInstanceId; 
+        element.dataset.cardInstanceId = cardInstanceId;
         this.cardElements.set(cardInstanceId, element);
     }
 
-    unregisterCardElement(cardInstanceId) { 
+    unregisterCardElement(cardInstanceId) {
         if (!cardInstanceId) {
             console.warn("unregisterCardElement called with invalid instanceId");
             return;
@@ -165,7 +170,7 @@ export class UIManager {
     }
 
     async animateCardDestroyed(card) {
-        const cardEl = this.getCardElement(card); 
+        const cardEl = this.getCardElement(card);
         if (!cardEl) {
              // Card element not found in map. It might have already been unregistered/animated by a concurrent process.
              // Log this situation but don't treat it as a critical error.
@@ -195,8 +200,8 @@ export class UIManager {
     async animateDirectAttack(attackingCards, isOpponentAttacking) {
         console.log(`ANIMATION: Direct attack by ${isOpponentAttacking ? 'Opponent' : 'Player'}`);
         const targetElement = isOpponentAttacking
-            ? this.sanityElement?.closest('.stat') 
-            : this.scoreElement?.closest('.stat'); 
+            ? this.sanityElement?.closest('.stat')
+            : this.scoreElement?.closest('.stat');
 
         if (!targetElement) {
              console.warn("Direct attack animation failed: Target stat element not found.");
@@ -204,7 +209,7 @@ export class UIManager {
 
         const animatedElements = [];
         for (const card of attackingCards) {
-            const cardEl = this.getCardElement(card); 
+            const cardEl = this.getCardElement(card);
             if (cardEl) {
                 cardEl.classList.add('direct-attacking');
                 animatedElements.push(cardEl);
@@ -215,7 +220,7 @@ export class UIManager {
 
         if (targetElement) targetElement.classList.add('direct-hit');
 
-        await this.delay(600); 
+        await this.delay(600);
 
         if (targetElement) targetElement.classList.remove('direct-hit');
         animatedElements.forEach(el => el.classList.remove('direct-attacking'));
@@ -231,9 +236,9 @@ export class UIManager {
          const cardEl = this.getCardElement(card);
          if (cardEl) {
              cardEl.classList.add('opponent-played');
-             await this.delay(100); 
+             await this.delay(100);
              cardEl.classList.remove('opponent-played');
-             await this.delay(200); 
+             await this.delay(200);
          } else {
              // This might happen if the UI update adding the card hasn't fully completed yet.
              console.warn(`Could not find element for opponent played card: ${card.project.title} (${card.instanceId})`);
@@ -241,7 +246,7 @@ export class UIManager {
          }
     }
 
-    animateCardCannotPlay(cardInstanceId) { 
+    animateCardCannotPlay(cardInstanceId) {
         const cardEl = this.cardElements.get(cardInstanceId);
         if (!cardEl) {
              console.warn(`Cannot animate cannot play: Element for ${cardInstanceId} not found.`);
@@ -252,8 +257,46 @@ export class UIManager {
         cardEl.classList.add('cannot-play');
         // Remove class after animation finishes
         setTimeout(() => {
-            cardEl?.classList.remove('cannot-play'); 
-        }, 500); 
+            cardEl?.classList.remove('cannot-play');
+        }, 500);
+    }
+
+    // --- Floating Text ---
+    createFloatingTextContainer() {
+        if (!this.battlefieldElement) return;
+        // Ensure battlefield has relative or absolute positioning
+        if (window.getComputedStyle(this.battlefieldElement).position === 'static') {
+            this.battlefieldElement.style.position = 'relative';
+        }
+        let container = document.getElementById('floating-text-container');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'floating-text-container';
+            container.classList.add('floating-text-container'); // Add class for styling
+            this.battlefieldElement.appendChild(container);
+        }
+        this.floatingTextContainer = container;
+    }
+
+    /**
+     * Displays floating text (damage, heal, buff) originating from a card element.
+     * @param {string} cardInstanceId - The instance ID of the card emitting the text.
+     * @param {string} text - The text to display (e.g., "-5", "+2 HP").
+     * @param {'damage' | 'heal' | 'buff' | 'info'} type - The type of text for styling.
+     */
+    showFloatingText(cardInstanceId, text, type) {
+        if (!this.floatingTextContainer) {
+            console.warn("Floating text container not found, cannot show text:", text);
+            return;
+        }
+        const cardElement = this.cardElements.get(cardInstanceId);
+        if (!cardElement) {
+            // console.warn(`Cannot show floating text: Card element ${cardInstanceId} not found.`);
+            return; // Don't show text if the card isn't visually present
+        }
+
+        const floatingText = new FloatingText(text, type, cardElement, this.floatingTextContainer);
+        floatingText.play();
     }
 
     // --- Notifications ---

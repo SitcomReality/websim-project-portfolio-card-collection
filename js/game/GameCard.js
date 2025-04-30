@@ -64,24 +64,28 @@ export class GameCard {
     /**
      * Reduces health, handles shield, triggers OnDamaged effects, and returns true if destroyed.
      * @param {number} amount - The amount of damage to take.
-     * @param {GameEngine} gameEngine - The game engine instance (needed for triggers).
+     * @param {GameEngine} gameEngine - The game engine instance (needed for triggers and UI).
      * @returns {boolean} True if the card was destroyed, false otherwise.
      */
     takeDamage(amount, gameEngine) { // Added gameEngine parameter
         if (amount <= 0) return false;
-        // Don't check isDestroyed here, allow taking damage even at 0 or less to trigger effects/overkill?
-        // Let's check after applying damage.
+
+        const effectiveDamage = amount; // Store original damage for floating text
 
         if (this.hasShield) {
             console.log(`${this.project.title} (${this.instanceId}) Shield absorbed ${amount} damage.`);
             this.loseShield();
-            // Rely on caller (CombatResolver, Effects) to update UI.
+            // Optionally show a "Shielded!" floating text
+            gameEngine?.uiManager?.showFloatingText?.(this.instanceId, "Shield!", "info");
             return false; // Not destroyed, shield absorbed.
         }
 
         const healthBeforeDamage = this.health;
         this.health -= amount;
         console.log(`${this.project.title} (${this.instanceId}) took ${amount} damage. Health: ${this.health}/${this.maxHealth} (was ${healthBeforeDamage})`);
+
+        // Show floating damage text
+        gameEngine?.uiManager?.showFloatingText?.(this.instanceId, `-${effectiveDamage}`, "damage");
 
         if (this.isDestroyed() && !this._deathrattleTriggered) {
              console.log(`${this.project.title} (${this.instanceId}) was destroyed by damage.`);
@@ -107,30 +111,62 @@ export class GameCard {
         }
     }
 
-    heal(amount) {
+    heal(amount, gameEngine) { // Added gameEngine parameter
         if (amount <= 0 || this.isDestroyed()) return; // Cannot heal if destroyed
+        const healthBeforeHeal = this.health;
         this.health = Math.min(this.health + amount, this.maxHealth);
-        console.log(`${this.project.title} (${this.instanceId}) healed for ${amount}. Health: ${this.health}/${this.maxHealth}`);
+        const healedAmount = this.health - healthBeforeHeal;
+
+        if (healedAmount > 0) {
+            console.log(`${this.project.title} (${this.instanceId}) healed for ${healedAmount}. Health: ${this.health}/${this.maxHealth}`);
+            // Show floating heal text
+            gameEngine?.uiManager?.showFloatingText?.(this.instanceId, `+${healedAmount}`, "heal");
+        }
     }
 
-    buff(powerIncrease, healthIncrease) {
+    buff(powerIncrease, healthIncrease, gameEngine) { // Added gameEngine parameter
+        const powerBefore = this.basePower;
+        const healthBefore = this.baseHealth;
+        const currentHealthBefore = this.health;
+
         // Buffs affect base stats, which then affect current stats via recalculateStats
         this.basePower = Math.max(0, this.basePower + powerIncrease); // Prevent negative base power
         this.baseHealth += healthIncrease; // Base health can increase indefinitely
 
-        // Only increase current health by the amount of the health buff, don't overheal
-        // unless the buff specifically says "set health to X" which is handled differently.
-        if (healthIncrease > 0) {
-             this.health += healthIncrease;
+        // Calculate actual changes
+        const actualPowerIncrease = this.basePower - powerBefore;
+        const actualBaseHealthIncrease = this.baseHealth - healthBefore;
+
+        // Only increase current health by the amount of the *base* health buff, don't overheal
+        if (actualBaseHealthIncrease > 0) {
+             this.health += actualBaseHealthIncrease;
         }
 
         // Recalculate current power and max health based on new base stats + auras
         this.recalculateStats();
 
+        const actualCurrentHealthIncrease = this.health - currentHealthBefore;
+
         console.log(`${this.project.title} (${this.instanceId}) buffed by +${powerIncrease}/+${healthIncrease}. Base: ${this.basePower}/${this.baseHealth}, Current: ${this.power}/${this.health}/${this.maxHealth}`);
+
+        // Show floating text for buffs
+        if (actualPowerIncrease > 0) {
+            gameEngine?.uiManager?.showFloatingText?.(this.instanceId, `+${actualPowerIncrease} ATK`, "buff");
+        }
+        // Show health buff if either base or current health increased positively
+        if (actualBaseHealthIncrease > 0 || actualCurrentHealthIncrease > 0) {
+             // Show the larger of the two increases, prioritizing base increase if tied
+            const healthBuffToShow = Math.max(actualBaseHealthIncrease, actualCurrentHealthIncrease);
+            if(healthBuffToShow > 0) {
+                gameEngine?.uiManager?.showFloatingText?.(this.instanceId, `+${healthBuffToShow} HP`, "buff");
+            }
+        }
     }
 
-    applyAuraBuffs(powerBonus, healthBonus) {
+    applyAuraBuffs(powerBonus, healthBonus, gameEngine) { // Added gameEngine parameter
+        const powerBefore = this.power;
+        const healthBefore = this.health;
+
         const healthChange = healthBonus - this.auraHealthBonus;
         this.auraPowerBonus = powerBonus;
         this.auraHealthBonus = healthBonus;
@@ -151,6 +187,13 @@ export class GameCard {
         if (this.baseHealth <= 0 && this.auraHealthBonus <= 0) {
             this.health = 0;
         }
+
+        // Optionally show floating text for aura changes if significant?
+        // This might be too noisy, leaving it out for now.
+        // const powerChange = this.power - powerBefore;
+        // const currentHealthChange = this.health - healthBefore;
+        // if (powerChange !== 0) gameEngine?.uiManager?.showFloatingText?.(...)
+        // if (currentHealthChange !== 0) gameEngine?.uiManager?.showFloatingText?.(...)
     }
 
     recalculateStats() {
