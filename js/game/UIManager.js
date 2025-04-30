@@ -1,3 +1,5 @@
+import { AttackAnimation } from './ui/AttackAnimation.js'; // Import the new AttackAnimation class
+
 export class UIManager {
     constructor() {
         // Get references to DOM elements
@@ -11,11 +13,12 @@ export class UIManager {
         this.drawButton = document.getElementById('draw-card');
         this.endTurnButton = document.getElementById('end-turn');
         this.restartButton = document.getElementById('restart-game');
+        this.battlefieldElement = document.querySelector('.battlefield'); // Get battlefield for animation container
 
         // Validate essential elements - including score now
         if (!this.playerBoardElement || !this.opponentBoardElement || !this.playerHandElement ||
             !this.sanityElement || !this.patienceElement || !this.patienceMaxElement || !this.scoreElement ||
-            !this.drawButton || !this.endTurnButton || !this.restartButton) {
+            !this.drawButton || !this.endTurnButton || !this.restartButton || !this.battlefieldElement) {
             console.error("UIManager Initialization Error: One or more critical DOM elements are missing.");
             // Create toast container even on error, so we can show the error toast
             this.toastContainer = this.createToastContainer();
@@ -31,6 +34,9 @@ export class UIManager {
         this.toastContainer = this.createToastContainer();
         this.lastPatience = null; // Track last known patience value
         this.lastScore = null; // Track last known score value
+
+        // Instantiate AttackAnimation
+        this.attackAnimation = new AttackAnimation(this.battlefieldElement);
     }
 
     // --- UTILITY ---
@@ -119,7 +125,14 @@ export class UIManager {
     }
 
     // --- ANIMATION METHODS ---
-    async animateAttack(attacker, defender) {
+    /**
+     * Orchestrates the attack animation sequence including the main visual effect
+     * and card state changes.
+     * @param {GameCard} attacker - The attacking card object.
+     * @param {GameCard} defender - The defending card object.
+     * @param {number} damage - The damage amount (attacker's power).
+     */
+    async animateAttack(attacker, defender, damage) {
         const attackerEl = this.getCardElement(attacker);
         const defenderEl = this.getCardElement(defender);
         if (!attackerEl || !defenderEl) {
@@ -127,29 +140,28 @@ export class UIManager {
             return;
         }
 
-        console.log(`ANIMATION: ${attacker.project.title} (${attacker.instanceId}) attacks ${defender.project.title} (${defender.instanceId})`);
+        console.log(`ANIMATION: ${attacker.project.title} (${attacker.instanceId}) attacks ${defender.project.title} (${defender.instanceId}) for ${damage} damage.`);
 
-        // Store original position/transform for smooth return
-        const originalAttackerTransform = attackerEl.style.transform;
-        const originalDefenderTransform = defenderEl.style.transform;
-
-        // Attacker moves forward slightly
+        // 1. Mark Attacker State
         attackerEl.classList.add('attacking');
-        attackerEl.style.transform = 'translateY(-15px) scale(1.05)'; 
+        attackerEl.style.zIndex = '10'; // Bring attacker temporarily to front
 
-        await this.delay(250); 
+        // 2. Play the main attack effect animation
+        // Use await here to ensure the projectile animation plays before the hit state
+        await this.attackAnimation.play(attackerEl, defenderEl, damage);
 
-        // Defender gets hit (shake or flash)
+        // 3. Mark Defender Hit State (after projectile animation completes)
         defenderEl.classList.add('hit');
+        defenderEl.style.zIndex = '5'; // Keep defender below attacker during interaction
 
-        await this.delay(350); 
+        // 4. Short pause for impact visual
+        await this.delay(250); // Adjust delay as needed
 
-        // Return to original state
+        // 5. Reset Visual States
         attackerEl.classList.remove('attacking');
         defenderEl.classList.remove('hit');
-        attackerEl.style.transform = originalAttackerTransform;
-        defenderEl.style.transform = originalDefenderTransform;
-
+        attackerEl.style.zIndex = ''; // Reset z-index
+        defenderEl.style.zIndex = ''; // Reset z-index
     }
 
     async animateCardDestroyed(card) {

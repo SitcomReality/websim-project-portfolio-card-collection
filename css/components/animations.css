@@ -1,0 +1,264 @@
+/* --- Base Card Animations --- */
+
+.attacking {
+    /* Optional: slight movement or scale for the attacking card */
+    /* transform: translateY(-10px); */
+    transition: transform 0.2s ease-out;
+}
+
+.hit {
+    /* Animation for the card being hit */
+    animation: cardHit 0.3s ease-in-out;
+}
+
+@keyframes cardHit {
+    0%, 100% { transform: translateX(0); filter: brightness(1); }
+    25% { transform: translateX(-4px); }
+    50% { filter: brightness(0.7) contrast(1.5); }
+    75% { transform: translateX(4px); }
+}
+
+.destroyed {
+    animation: cardDestroyed 0.6s ease-out forwards;
+    pointer-events: none; /* Prevent interaction while disappearing */
+}
+
+@keyframes cardDestroyed {
+    0% { transform: scale(1); opacity: 1; filter: grayscale(0); }
+    50% { transform: scale(0.9) rotate(-5deg); opacity: 0.5; filter: grayscale(0.8) blur(1px); }
+    100% { transform: scale(0.7) rotate(10deg); opacity: 0; filter: grayscale(1) blur(3px); }
+}
+
+.direct-attacking {
+    animation: directAttackPulse 0.6s ease-in-out infinite alternate;
+}
+@keyframes directAttackPulse {
+     from { transform: scale(1.05); box-shadow: 0 0 10px 3px #e74c3c; }
+     to { transform: scale(1); box-shadow: 0 0 5px 1px #c0392b; }
+}
+
+.direct-hit {
+     animation: directHitFlash 0.6s ease-in-out;
+}
+@keyframes directHitFlash {
+     0%, 100% { background-color: inherit; box-shadow: none; }
+     50% { background-color: rgba(231, 76, 60, 0.5); box-shadow: 0 0 15px 5px #e74c3c; }
+}
+
+
+/* --- Attack Projectile/Effect Animation --- */
+.attack-effect {
+    position: absolute;
+    width: calc(20px * var(--attack-scale, 1)); /* Base size scaled by intensity */
+    height: calc(20px * var(--attack-scale, 1));
+    /* background: radial-gradient(circle, rgba(255,255,255,0.8) 0%, rgba(231, 76, 60, 0.9) 40%, rgba(192, 57, 43, 0.6) 70%, transparent 100%); */
+    background-color: #e74c3c;
+    border-radius: 50%;
+    box-shadow: 0 0 calc(8px * var(--attack-scale, 1)) calc(4px * var(--attack-scale, 1)) rgba(255, 100, 80, 0.8);
+    transform-origin: center center;
+    pointer-events: none;
+    z-index: 50; /* Ensure it's above cards */
+    /* Animation will be applied via JS Web Animations API */
+    will-change: transform, opacity; /* Optimize animation */
+    /* Add a simple trail effect */
+    filter: drop-shadow(0 0 calc(5px * var(--attack-scale, 1)) #ff6b6b);
+}
+
+/* Add pseudo-elements for more 'epicness' based on intensity */
+.attack-effect::before,
+.attack-effect::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    opacity: calc(0.1 * var(--attack-intensity, 1)); /* Intensity affects visibility */
+    animation: pulseEffect var(--attack-duration, 500ms) ease-out infinite alternate;
+}
+
+.attack-effect::before {
+    width: 150%;
+    height: 150%;
+    top: -25%;
+    left: -25%;
+    background: radial-gradient(circle, rgba(255, 150, 130, 0.5) 0%, transparent 70%);
+    animation-delay: -100ms; /* Offset pulse */
+    filter: blur(calc(2px * var(--attack-scale)));
+}
+
+.attack-effect::after {
+    width: 200%;
+    height: 200%;
+    top: -50%;
+    left: -50%;
+    background: radial-gradient(circle, rgba(255, 200, 180, 0.3) 0%, transparent 60%);
+     filter: blur(calc(3px * var(--attack-scale)));
+}
+
+@keyframes pulseEffect {
+    from { transform: scale(0.8); opacity: calc(0.05 * var(--attack-intensity, 1)); }
+    to { transform: scale(1.2); opacity: calc(0.15 * var(--attack-intensity, 1)); }
+}
+
+
+/* --- Misc UI Effects --- */
+.cannot-play {
+    animation: shake 0.5s ease-in-out;
+}
+
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-5px); }
+    40%, 80% { transform: translateX(5px); }
+}
+
+.opponent-played {
+    animation: opponentPlay 0.5s ease-out;
+}
+@keyframes opponentPlay {
+    0% { transform: translateY(-20px) scale(1.1); opacity: 0.8; }
+    100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.buffed {
+    animation: buffEffect 0.4s ease-in-out;
+}
+@keyframes buffEffect {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.15); filter: brightness(1.3); }
+}
+
+.stat-changed {
+    animation: statChangeEffect 0.5s ease-out;
+}
+@keyframes statChangeEffect {
+    0%, 100% { color: inherit; transform: scale(1); }
+    50% { color: yellow; transform: scale(1.2); }
+}
+
+.hit-by-effect {
+     animation: hitEffect 0.3s ease-in-out;
+}
+@keyframes hitEffect {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(0.5) contrast(2); }
+}
+
+/* Resource value changes */
+.value-decreased {
+    color: #e74c3c !important;
+    text-shadow: 0 0 8px rgba(231, 76, 60, 1) !important;
+    animation: valueChangeDown 0.6s ease-out;
+}
+.value-increased {
+    color: #a5ffcf !important; /* Adjust color for specific resource later if needed */
+    text-shadow: 0 0 8px rgba(46, 204, 113, 1) !important;
+    animation: valueChangeUp 0.6s ease-out;
+}
+
+@keyframes valueChangeDown {
+    0% { transform: scale(1); }
+    50% { transform: scale(0.9); }
+    100% { transform: scale(1); }
+}
+@keyframes valueChangeUp {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+}
+
+/* Toast Notifications */
+#toast-container {
+    position: fixed;
+    bottom: 80px; /* Position above nav buttons */
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1001;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    pointer-events: none; /* Allow clicks through the container */
+    width: 90%;
+    max-width: 400px;
+}
+
+.toast {
+    padding: 10px 20px;
+    border-radius: 20px;
+    color: white;
+    font-size: 0.9rem;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.4s ease-out, transform 0.4s ease-out;
+    text-align: center;
+    width: fit-content;
+    pointer-events: all; /* Allow interaction with individual toasts if needed */
+}
+
+.toast-info {
+    background-color: rgba(46, 204, 113, 0.85); /* Green */
+    border: 1px solid #27ae60;
+}
+
+.toast-warning {
+    background-color: rgba(241, 196, 15, 0.85); /* Yellow */
+    border: 1px solid #f39c12;
+    color: #333;
+}
+
+.toast-error {
+    background-color: rgba(231, 76, 60, 0.85); /* Red */
+    border: 1px solid #c0392b;
+}
+
+
+/* Game Over Overlay */
+#game-over-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(23, 21, 52, 0.9);
+    display: none; /* Hidden by default */
+    align-items: center;
+    justify-content: center;
+    z-index: 1002;
+    backdrop-filter: blur(3px);
+}
+
+.game-over-content {
+    background-color: var(--secondary-color);
+    padding: 40px;
+    border-radius: 10px;
+    text-align: center;
+    border: 2px solid var(--primary-color);
+    box-shadow: 0 0 30px rgba(142, 121, 211, 0.6);
+}
+
+.game-over-content h2 {
+    font-size: 2.5rem;
+    margin-bottom: 20px;
+    color: var(--light-color);
+}
+
+.game-over-content p {
+    font-size: 1.2rem;
+    margin-bottom: 30px;
+    color: var(--text-color);
+}
+
+#game-over-restart {
+    padding: 15px 30px;
+    font-size: 1.1rem;
+    background-color: var(--primary-color);
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+}
+
+#game-over-restart:hover {
+    background-color: var(--accent-color);
+}

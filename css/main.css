@@ -4,6 +4,7 @@
 @import 'components/search.css';
 @import 'components/filters.css';
 @import 'themes/categories.css';
+@import 'components/animations.css';
 
 :root {
     /* Color palette */

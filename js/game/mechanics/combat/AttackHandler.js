@@ -51,19 +51,22 @@ export class AttackHandler {
             return;
         }
 
-        console.log(`${attackerName}'s ${attacker.project.title} (${attacker.power}/${attacker.health}) attacks ${defender.project.title} (${defender.power}/${defender.health})`);
-
-        // Mark attacker as having acted (loses stealth, cannot attack again this *combat phase*)
-        // Do this BEFORE dealing damage in case effects depend on attack state
-        attacker.attack();
-        this.uiManager?.updateCardStats?.(attacker); // Update attacker UI (e.g., remove can-attack indicator)
-
-        await this.uiManager?.animateAttack?.(attacker, defender); // Visual animation
-
-        // Calculate damage
+        // Calculate damage before marking attacker (in case power changes due to effects)
         const damageToDefender = attacker.power;
         const damageToAttacker = defender.power; // Potential retaliation damage
 
+        console.log(`${attackerName}'s ${attacker.project.title} (${attacker.power}/${attacker.health}) attacks ${defender.project.title} (${defender.power}/${defender.health})`);
+
+        // Mark attacker as having acted (loses stealth, cannot attack again this *combat phase*)
+        // Do this BEFORE the animation/damage
+        attacker.attack();
+        this.uiManager?.updateCardStats?.(attacker); // Update attacker UI (e.g., remove can-attack indicator)
+
+        // --- Animation ---
+        // Pass the damage amount to the animation function
+        await this.uiManager?.animateAttack?.(attacker, defender, damageToDefender); // Pass damage amount
+
+        // --- Apply Damage ---
         // Apply damage to defender
         console.log(`Defender ${defender.project.title} takes ${damageToDefender} damage.`);
         // Pass engine for onDamaged trigger within takeDamage
