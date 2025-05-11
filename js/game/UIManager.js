@@ -1,5 +1,7 @@
 import { AttackAnimation } from './ui/AttackAnimation.js'; // Import the new AttackAnimation class
 import { FloatingText } from './ui/FloatingText.js'; // Import FloatingText
+import { ToastManager } from './ui/ToastManager.js'; // Import ToastManager
+import { GameOverUIManager } from './ui/GameOverUIManager.js'; // Import GameOverUIManager
 
 export class UIManager {
     constructor() {
@@ -22,8 +24,8 @@ export class UIManager {
             !this.sanityElement || !this.patienceElement || !this.patienceMaxElement || !this.scoreElement ||
             !this.drawButton || !this.endTurnButton || !this.restartButton || !this.battlefieldElement) {
             console.error("UIManager Initialization Error: One or more critical DOM elements are missing.");
-            // Create toast container even on error, so we can show the error toast
-            this.toastContainer = this.createToastContainer();
+            // Instantiate ToastManager early to show errors if critical elements are missing.
+            this.toastManager = new ToastManager();
             this.showToast("UI Error: Missing critical elements!", "error");
             return;
         }
@@ -33,9 +35,12 @@ export class UIManager {
         this.updateGameControls = null;
 
         this.cardElements = new Map();
-        this.toastContainer = this.createToastContainer();
         this.lastPatience = null; // Track last known patience value
         this.lastScore = null; // Track last known score value
+
+        // Instantiate UI Managers
+        this.toastManager = new ToastManager();
+        this.gameOverUIManager = new GameOverUIManager(this.restartButton, this.toastManager);
 
         // Instantiate AttackAnimation
         this.attackAnimation = new AttackAnimation(this.battlefieldElement);
@@ -300,61 +305,8 @@ export class UIManager {
     }
 
     // --- Notifications ---
-    createToastContainer() {
-        let container = document.getElementById('toast-container');
-        if (!container) {
-            container = document.createElement('div');
-            container.id = 'toast-container';
-            // Apply styles directly for robustness if CSS fails to load
-            container.style.position = 'fixed';
-            container.style.bottom = '80px'; // Position above nav buttons
-            container.style.left = '50%';
-            container.style.transform = 'translateX(-50%)';
-            container.style.zIndex = '1001';
-            container.style.display = 'flex';
-            container.style.flexDirection = 'column';
-            container.style.alignItems = 'center';
-            container.style.gap = '10px';
-            container.style.pointerEvents = 'none'; // Allow clicks through the container
-            document.body.appendChild(container);
-        }
-        return container;
-    }
-
     showToast(message, type = 'info') {
-        // Prevent null container access if initialization failed early
-        if (!this.toastContainer) {
-            console.warn("Toast container not available, cannot show toast:", message);
-            return;
-        }
-        console.log(`TOAST (${type}): ${message}`);
-        const toast = document.createElement('div');
-        toast.className = `toast toast-${type}`; // Use classes defined in CSS
-        toast.textContent = message;
-        toast.style.opacity = '0'; // Start transparent
-        toast.style.transform = 'translateY(20px)'; // Start slightly lower
-        toast.style.transition = 'opacity 0.4s ease-out, transform 0.4s ease-out'; // CSS transitions
-
-        this.toastContainer.appendChild(toast);
-
-        // Trigger fade in animation
-        requestAnimationFrame(() => { // Use rAF for smoother start
-            toast.style.opacity = '1';
-            toast.style.transform = 'translateY(0)';
-        });
-
-
-        // Auto remove after a delay
-        setTimeout(() => {
-             toast.style.opacity = '0';
-             toast.style.transform = 'translateY(20px)';
-             setTimeout(() => {
-                 // Check if the toast is still a child before removing
-                 if (toast.parentNode === this.toastContainer) {
-                     this.toastContainer.removeChild(toast);
-                 }
-             }, 500); // Wait for fade out transition
-        }, 3000); // Duration toast is visible
+        this.toastManager.show(message, type);
     }
 
     // --- Game State Visuals ---
@@ -374,29 +326,7 @@ export class UIManager {
     }
 
     showGameOver(winner, score, turns) {
-        const message = `Game Over! ${winner === 'player' ? `You Win!` : `Opponent Wins!`} Score: ${score}, Turns: ${turns}`;
-        this.showToast(message, winner === 'player' ? 'info' : 'error');
-
-        // Optionally display a more prominent overlay
-        let overlay = document.getElementById('game-over-overlay');
-        if (!overlay) {
-            overlay = document.createElement('div');
-            overlay.id = 'game-over-overlay';
-            overlay.innerHTML = `
-                <div class="game-over-content">
-                    <h2>Game Over</h2>
-                    <p id="game-over-message"></p>
-                    <button id="game-over-restart">Play Again</button>
-                </div>
-            `;
-            document.body.appendChild(overlay);
-            overlay.querySelector('#game-over-restart').addEventListener('click', () => {
-                 overlay.style.display = 'none';
-                 this.restartButton?.click(); 
-            });
-        }
-        overlay.querySelector('#game-over-message').textContent = message;
-        overlay.style.display = 'flex';
+        this.gameOverUIManager.show(winner, score, turns);
     }
 
     updateCardStats(card) {
